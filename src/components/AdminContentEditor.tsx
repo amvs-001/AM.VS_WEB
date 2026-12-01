@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import MediaEmbed from './MediaEmbed';
+import EventRepertoireManager from './EventRepertoireManager';
 
 const editableSections = [
   { table: 'site_settings', label: 'Textos y datos del sitio', page: 'Inicio y contacto' },
@@ -47,6 +48,7 @@ type NewsForm = {
   contenido: string;
   categoria: string;
   imagen: string;
+  destacada: boolean;
   programada_para: string;
 };
 
@@ -68,6 +70,7 @@ const emptyNews: NewsForm = {
   contenido: '',
   categoria: 'General',
   imagen: '',
+  destacada: false,
   programada_para: '',
 };
 
@@ -78,7 +81,7 @@ function defaultRecord(section: EditableSection): JsonRecord {
     case 'timeline':
       return { anio: new Date().getFullYear().toString(), titulo: '', descripcion: '', imagen: '', orden: 0 };
     case 'events':
-      return { titulo: '', descripcion: '', localidad: '', tipo: 'Procesión', estado: 'proxima', fecha: null, imagen: '' };
+      return { titulo: '', descripcion: '', localidad: '', lugar: '', fecha: null, hora: null, tipo: 'Actuación', estado: 'proxima', imagen: '' };
     case 'repertoire':
       return { titulo: '', autor: '', categoria: 'Marcha', descripcion: '', imagen_url: '', audio_url: '', video_url: '' };
     case 'gallery_albums':
@@ -114,6 +117,8 @@ function fieldLabel(value: string): string {
     anio: 'Año',
     orden: 'Orden',
     localidad: 'Localidad',
+    lugar: 'Lugar',
+    hora: 'Hora',
     imagen: 'Imagen (URL)',
     imagen_url: 'Imagen (URL)',
     audio_url: 'Audio (URL)',
@@ -141,7 +146,6 @@ function fieldLabel(value: string): string {
 
 function fieldOptions(section: EditableSection, key: string): string[] | null {
   if (section === 'events' && key === 'estado') return ['proxima', 'celebrada', 'cancelada'];
-  if (section === 'events' && key === 'tipo') return ['Procesión', 'Semana Santa', 'Certámenes', 'Concierto', 'Especial'];
   if (section === 'gallery_albums' && key === 'categoria') {
     return ['Semana Santa', 'Sábado de Gloria', 'Certámenes', 'Conciertos', 'Ensayos', 'Eventos especiales'];
   }
@@ -502,6 +506,7 @@ export default function AdminContentEditor({
       contenido: String(row.contenido ?? ''),
       categoria: String(row.categoria ?? 'General'),
       imagen: String(row.imagen ?? ''),
+      destacada: row.destacada === true,
       programada_para: toLocalDateTime(typeof row.programada_para === 'string' ? row.programada_para : ''),
     });
     setMessage('');
@@ -549,6 +554,7 @@ export default function AdminContentEditor({
       titulo: newsForm.titulo.trim(),
       slug: newsForm.slug.trim() || slugify(newsForm.titulo),
       estado: 'borrador',
+      destacada: newsForm.destacada,
       programada_para: newsForm.programada_para ? new Date(newsForm.programada_para).toISOString() : null,
     };
     await saveDraft('news', newsForm.titulo, payload, selectedDraftId);
@@ -579,6 +585,7 @@ export default function AdminContentEditor({
       contenido: newsForm.contenido.trim(),
       categoria: newsForm.categoria.trim() || 'General',
       imagen: newsForm.imagen || null,
+      destacada: newsForm.destacada,
       estado: 'publicada',
       fecha_publicacion: scheduled
         ? newsForm.programada_para.slice(0, 10)
@@ -664,7 +671,7 @@ export default function AdminContentEditor({
           {isLoading ? <p role="status">Cargando…</p> : null}
           {activePanel === 'news' ? newsRows.map((row) => (
             <button type="button" key={String(row.id)} className="editorial-record" onClick={() => chooseNews(row)}>
-              {String(row.titulo)} · {String(row.estado)}
+            {String(row.titulo)} · {String(row.estado)}{row.destacada === true ? ' · Destacada' : ''}
             </button>
           )) : rows.map((row, index) => {
             const rowId = String(row.id ?? row.clave ?? index);
@@ -708,6 +715,10 @@ export default function AdminContentEditor({
                   <label>
                     Categoría
                     <input value={newsForm.categoria} onChange={(event) => setNewsForm((current) => ({ ...current, categoria: event.target.value }))} />
+                  </label>
+                  <label className="checkbox-field">
+                    <input type="checkbox" checked={newsForm.destacada} onChange={(event) => setNewsForm((current) => ({ ...current, destacada: event.target.checked }))} />
+                    Destacar en la página de noticias
                   </label>
                   <label className="full-width">
                     Descripción breve
@@ -832,6 +843,8 @@ export default function AdminContentEditor({
                           <input type="number" value={value} onChange={(event) => updateRecordField(key, Number(event.target.value))} />
                         ) : key === 'fecha' ? (
                           <input type="date" value={typeof value === 'string' ? value : ''} onChange={(event) => updateRecordField(key, event.target.value || null)} />
+                        ) : section === 'events' && key === 'hora' ? (
+                          <input type="time" value={typeof value === 'string' ? value.slice(0, 5) : ''} onChange={(event) => updateRecordField(key, event.target.value || null)} />
                         ) : fieldOptions(section, key) ? (
                           <select value={typeof value === 'string' ? value : ''} onChange={(event) => updateRecordField(key, event.target.value)}>
                             {fieldOptions(section, key)?.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -871,6 +884,9 @@ export default function AdminContentEditor({
                             onChange={(event) => updateRecordField(key, event.target.value)}
                           />
                         )}
+                        {section === 'events' && key === 'tipo' ? (
+                          <span className="helper-text">Tipo configurable; por ejemplo: ensayo, actuación, concierto u otro.</span>
+                        ) : null}
                       </label>
                     ))}
                 </div>
@@ -884,6 +900,13 @@ export default function AdminContentEditor({
               {previewOpen ? <RecordPreview json={recordJson} /> : null}
             </form>
           )}
+          {activePanel === 'content' && section === 'events' && selectedRecordId ? (
+            <EventRepertoireManager
+              eventId={selectedRecordId}
+              eventTitle={typeof recordValue?.titulo === 'string' ? recordValue.titulo : 'Actuación'}
+              onUpdated={onPublished}
+            />
+          ) : null}
         </div>
       </div>
     </section>

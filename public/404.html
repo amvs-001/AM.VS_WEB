@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Página no encontrada | AM VS</title>
+  </head>
+  <body>
+    <main>
+      <h1>Volviendo a AM VS…</h1>
+      <p>Un momento, estamos abriendo la página solicitada.</p>
+    </main>
+    <script>
+      (function () {
+        var basePath = window.location.pathname.startsWith('/AM.VS_WEB/') ? '/AM.VS_WEB/' : '/';
+        var prefix = basePath.slice(0, -1);
+        var route = window.location.pathname.startsWith(prefix)
+          ? window.location.pathname.slice(prefix.length) || '/'
+          : window.location.pathname;
+        if (!route.startsWith('/')) route = '/' + route;
+        var requestedRoute = route + window.location.search + window.location.hash;
+        window.location.replace(basePath + '?redirect=' + encodeURIComponent(requestedRoute));
+      })();
+    </script>
+  </body>
+</html>

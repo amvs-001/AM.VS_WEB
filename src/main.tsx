@@ -5,6 +5,11 @@ import App from './App';
 import CookiePreferencesProvider from './components/CookiePreferences';
 import './index.css';
 
+const requestedRoute = new URLSearchParams(window.location.search).get('redirect');
+if (requestedRoute?.startsWith('/') && !requestedRoute.startsWith('//') && !requestedRoute.includes('\\')) {
+  window.history.replaceState(null, '', `${import.meta.env.BASE_URL}${requestedRoute.slice(1)}`);
+}
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}service-worker.js`, {

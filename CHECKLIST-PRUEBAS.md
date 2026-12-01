@@ -73,7 +73,20 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Como visitante o componente no asignado, comprobar que no se pueden leer recursos ni descargar archivos privados
 - [ ] Comprobar que una voz con recursos asociados no se puede eliminar hasta borrar esos recursos
 
-## 9. Responsive y accesibilidad
+## 9. Fase 3: actuaciones, repertorio por actuación y noticias
+
+- [ ] Ejecutar `supabase/phase3_events_public_content.sql` después de las migraciones anteriores y confirmar `event_repertoire` y RLS
+- [ ] Crear una actuación de prueba con fecha, hora, lugar y tipo personalizado
+- [ ] Añadir marchas existentes y cambiar su orden; comprobar que cada detalle enlaza a su ficha original
+- [ ] Quitar una marcha de la actuación y confirmar que su ficha y recursos siguen existiendo
+- [ ] Probar vistas de mes, semana, día y lista; filtros por tipo, próximos, pasados y cancelados
+- [ ] Abrir una ficha individual de actuación y revisar su repertorio, en móvil y escritorio
+- [ ] Publicar una noticia de prueba destacada y otra normal; comprobar listado, categorías, búsqueda, imagen y página individual
+- [ ] Probar compartir, noticias relacionadas y que un borrador/programación futura no aparezca públicamente
+- [ ] Abrir una ruta inexistente directamente en GitHub Pages y comprobar la página 404 y la recuperación de rutas profundas
+- [ ] Eliminar los registros de prueba sin tocar datos reales
+
+## 10. Responsive y accesibilidad
 
 - [ ] Probar en móvil
 - [ ] Probar en tablet
@@ -82,7 +95,7 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Revisar contraste y legibilidad
 - [ ] Revisar que los formularios tengan etiquetas accesibles
 
-## 10. SEO básico
+## 11. SEO básico
 
 - [ ] Verificar título de la página principal
 - [ ] Revisar meta description
@@ -91,7 +104,7 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Confirmar que existe `sitemap.xml`
 - [ ] Confirmar que existe favicon
 
-## 11. Despliegue provisional
+## 12. Despliegue provisional
 
 - [ ] Comprobar que el repositorio está en GitHub
 - [ ] Vincular proyecto de Cloudflare Pages

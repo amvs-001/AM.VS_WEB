@@ -47,9 +47,13 @@ export type EventItem = {
   title: string;
   description: string;
   location: string;
-  type: 'Semana Santa' | 'Certámenes' | 'Concierto' | 'Procesión' | 'Especial';
+  venue?: string;
+  type: string;
   status: EventStatus;
   dateLabel: string;
+  date?: string;
+  time?: string;
+  repertoire?: RepertoireItem[];
 };
 
 export type RepertoireItem = {
@@ -67,10 +71,13 @@ export type RepertoireItem = {
 export type NewsItem = {
   id: string;
   title: string;
+  slug?: string;
   category: string;
   summary: string;
+  content?: string;
   date: string;
   status: 'borrador' | 'publicada';
+  featured?: boolean;
   image?: string;
 };
 

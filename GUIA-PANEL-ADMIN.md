@@ -172,6 +172,16 @@ Los recursos pueden ser archivos PDF, MP3, M4A, WAV u OGG de hasta 25 MB, o enla
 
 Los componentes acceden a **Mis marchas y recursos** desde su área privada tras iniciar sesión. Sólo deben ver las voces asignadas y los recursos actuales autorizados para ellas; los archivos se entregan mediante enlaces firmados del bucket privado.
 
+### Agenda, repertorio por actuación y noticias (Fase 3)
+
+En el proyecto Supabase de la web, ejecuta `supabase/phase3_events_public_content.sql` después de `admin_panel_setup.sql`, los scripts de roles y `phase2_musical_management.sql`. La migración es aditiva: añade la marca de noticia destacada y crea `event_repertoire`, que guarda únicamente referencias ordenadas a las marchas existentes. No duplica fichas ni partituras, y quitar una marcha de una actuación no elimina su ficha.
+
+En **Actuaciones**, puedes editar fecha, hora, lugar, localidad y un tipo de evento configurable. Al guardar una actuación existente aparece **Repertorio de la actuación**, desde donde puedes añadir marchas del repertorio, cambiar su orden o quitarlas. La agenda pública ofrece vistas de mes, semana, día y lista; permite filtrar por tipo y periodo, consultar el archivo y abrir la ficha individual de cada actuación con su repertorio enlazado.
+
+La sección **Noticias** permite marcar artículos como destacados. Los artículos publicados y ya disponibles aparecen en `/noticias`, con búsqueda, filtros por categoría, páginas individuales, imagen o vídeo, noticias relacionadas y opción de compartir. Los borradores y las noticias programadas antes de su hora no se muestran. Las rutas inexistentes presentan la página 404 de AM VS; `public/404.html` permite recuperar rutas profundas en GitHub Pages bajo `/AM.VS_WEB/`.
+
+Para comprobar estos cambios en producción, usa registros de prueba claramente identificados y elimínalos al terminar. No alteres actuaciones ni noticias reales durante las pruebas.
+
 ## 6. Pruebas que debes hacer
 
 1. Cierra sesión, entra en `/admin` y pulsa **Continuar con Google** con el correo administrador.

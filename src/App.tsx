@@ -6,7 +6,7 @@ import { CookiePolicyPage, LegalNoticePage, PrivacyPolicyPage } from './componen
 import MediaEmbed from './components/MediaEmbed';
 import PageContentRenderer from './components/PageContentRenderer';
 import { useCookiePreferences } from './components/CookiePreferences';
-import type { SiteVisibility } from './types';
+import type { EventItem, NewsItem, SiteVisibility } from './types';
 import { parsePageContent } from './lib/customPageContent';
 
 const AdminContactRequests = lazy(() => import('./components/AdminContactRequests'));
@@ -50,6 +50,49 @@ function repertoirePath(item: { title: string }): string {
   return `/repertorio/${repertoireSlug(item.title)}`;
 }
 
+function newsSlug(item: NewsItem): string {
+  return item.slug || item.title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || item.id;
+}
+
+function newsPath(item: NewsItem): string {
+  return `/noticias/${encodeURIComponent(newsSlug(item))}`;
+}
+
+function parseEventDate(value: string | undefined): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? date
+    : null;
+}
+
+function eventDate(event: EventItem): Date | null {
+  return parseEventDate(event.date ?? event.dateLabel);
+}
+
+function formatPublicDate(value: string | undefined): string {
+  if (!value) return 'Fecha por anunciar';
+  const date = parseEventDate(value) ?? new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('es-ES', { dateStyle: 'long' }).format(date);
+}
+
+function customPageDescription(content: string): string {
+  const text = parsePageContent(content).flatMap((block) => {
+    if (block.type === 'heading' || block.type === 'paragraph') return [block.text];
+    if (block.type === 'list') return block.items;
+    if (block.type === 'link') return [block.label];
+    return [block.caption || block.alt];
+  }).join(' ').replace(/\s+/g, ' ').trim();
+  return text.slice(0, 160);
+}
+
 type Theme = 'light' | 'dark';
 
 function readTheme(): Theme {
@@ -63,10 +106,12 @@ function readTheme(): Theme {
 
 function RouteMetadata() {
   const { pathname } = useLocation();
-  const { repertoire: repertoireItems, customPages, siteSettings } = usePublicData();
+  const { repertoire: repertoireItems, customPages, siteSettings, events: eventItems, news: newsItems } = usePublicData();
 
   useEffect(() => {
     const repertoireItem = repertoireItems.find((item) => repertoirePath(item) === pathname);
+    const eventItem = eventItems.find((item) => `/actuaciones/${item.id}` === pathname);
+    const newsItem = newsItems.find((item) => newsPath(item) === pathname);
     const customPage = customPages.find((item) => `/pagina/${item.slug}` === pathname);
     const pages: Record<string, { title: string; description: string }> = {
       '/': {
@@ -80,6 +125,10 @@ function RouteMetadata() {
       '/repertorio': {
         title: 'Repertorio y marchas cofrades | AM Virgen de la Soledad',
         description: 'Escucha y descubre las marchas cofrades de la Agrupación Musical Virgen de la Soledad de Doña Mencía.',
+      },
+      '/noticias': {
+        title: 'Noticias | AM Virgen de la Soledad de Doña Mencía',
+        description: 'Últimas noticias y novedades de la Agrupación Musical Virgen de la Soledad de Doña Mencía.',
       },
       '/actuaciones': {
         title: 'Actuaciones | AM Virgen de la Soledad de Doña Mencía',
@@ -114,7 +163,19 @@ function RouteMetadata() {
         description: 'Información y controles de privacidad para el almacenamiento local y los reproductores externos de esta web.',
       },
     };
-    const page = repertoireItem
+    const isPrivateRoute = ['/admin', '/registro', '/zona-componente'].includes(pathname);
+    const isNotFound = !pages[pathname] && !repertoireItem && !eventItem && !newsItem && !customPage && !isPrivateRoute;
+    const page = newsItem
+      ? {
+          title: `${newsItem.title} | Noticias | AM Virgen de la Soledad`,
+          description: newsItem.summary || `Noticias de la Agrupación Musical Virgen de la Soledad: ${newsItem.title}.`,
+        }
+      : eventItem
+        ? {
+            title: `${eventItem.title} | Actuaciones | AM Virgen de la Soledad`,
+            description: eventItem.description || `Detalles de la actuación ${eventItem.title} de la Agrupación Musical Virgen de la Soledad.`,
+          }
+      : repertoireItem
       ? {
           title: `${repertoireItem.title} | Marcha cofrade | AM Virgen de la Soledad`,
           description: repertoireItem.description
@@ -123,12 +184,17 @@ function RouteMetadata() {
       : customPage
         ? {
             title: `${customPage.title} | ${siteSettings.siglas}`,
-            description: customPage.subtitle || customPage.content.slice(0, 160),
+            description: customPage.subtitle || customPageDescription(customPage.content),
           }
-      : pages[pathname] ?? {
-          title: `${siteSettings.siglas} | ${siteSettings.name}`,
-          description: `Web oficial de ${siteSettings.name}, agrupación musical de Doña Mencía.`,
-        };
+      : pages[pathname] ?? (isNotFound
+        ? {
+            title: 'Página no encontrada | AM VS',
+            description: 'La página solicitada no existe o ya no está disponible en la web de AM VS.',
+          }
+        : {
+            title: `${siteSettings.siglas} | ${siteSettings.name}`,
+            description: `Web oficial de ${siteSettings.name}, agrupación musical de Doña Mencía.`,
+          });
     const siteUrl = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/+$/, '');
     const canonicalUrl = `${siteUrl}${pathname}`;
     document.title = page.title;
@@ -149,7 +215,7 @@ function RouteMetadata() {
     updateMeta('property', 'og:url', canonicalUrl);
     updateMeta('name', 'twitter:title', page.title);
     updateMeta('name', 'twitter:description', page.description);
-    updateMeta('name', 'robots', pathname === '/admin' || pathname === '/registro' ? 'noindex, nofollow' : 'index, follow');
+    updateMeta('name', 'robots', isPrivateRoute || isNotFound ? 'noindex, nofollow' : 'index, follow');
 
     let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) {
@@ -158,7 +224,7 @@ function RouteMetadata() {
       document.head.appendChild(canonical);
     }
     canonical.href = canonicalUrl;
-  }, [pathname, repertoireItems, customPages, siteSettings.name, siteSettings.siglas]);
+  }, [pathname, repertoireItems, customPages, siteSettings.name, siteSettings.siglas, eventItems, newsItems]);
 
   return null;
 }
@@ -341,6 +407,7 @@ const navItems = [
   { to: '/', label: 'Inicio' },
   { to: '/historia', label: 'Historia', visibilityKey: 'history' as const },
   { to: '/repertorio', label: 'Repertorio', visibilityKey: 'repertoire' as const },
+  { to: '/noticias', label: 'Noticias' },
   { to: '/actuaciones', label: 'Actuaciones', visibilityKey: 'events' as const },
   { to: '/galeria', label: 'Galería', visibilityKey: 'gallery' as const },
   { to: '/componentes', label: 'Componentes', visibilityKey: 'members' as const },
@@ -469,7 +536,10 @@ function App() {
           <Route path="/historia" element={<VisiblePage page="history"><HistoryPage /></VisiblePage>} />
           <Route path="/repertorio" element={<VisiblePage page="repertoire"><RepertoirePage /></VisiblePage>} />
           <Route path="/repertorio/:slug" element={<VisiblePage page="repertoire"><RepertoireDetailPage /></VisiblePage>} />
+          <Route path="/noticias" element={<NewsPage />} />
+          <Route path="/noticias/:slug" element={<NewsDetailPage />} />
           <Route path="/actuaciones" element={<VisiblePage page="events"><EventsPage /></VisiblePage>} />
+          <Route path="/actuaciones/:eventId" element={<VisiblePage page="events"><EventDetailPage /></VisiblePage>} />
           <Route path="/galeria" element={<VisiblePage page="gallery"><GalleryPage /></VisiblePage>} />
           <Route path="/componentes" element={<VisiblePage page="members"><MembersPage /></VisiblePage>} />
           <Route path="/patrocinadores" element={<VisiblePage page="sponsors"><SponsorsPage /></VisiblePage>} />
@@ -537,7 +607,18 @@ function App() {
 
 function HomePage() {
   const { siteSettings: settings, news: publishedNews, events: publishedEvents, visibility } = usePublicData();
-  const featuredEvent = publishedEvents[0];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const featuredEvent = publishedEvents
+    .filter((event) => {
+      const date = eventDate(event);
+      return event.status === 'proxima' && (!date || date >= today);
+    })
+    .sort((a, b) => {
+      const firstDate = eventDate(a)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      const secondDate = eventDate(b)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      return firstDate - secondDate;
+    })[0];
   const facts = [
     { label: 'Año de fundación', value: String(settings.foundationYear) },
     { label: 'Director actual', value: settings.currentDirector },
@@ -617,12 +698,13 @@ function HomePage() {
           {featuredEvent ? (
             <div className="feature-banner">
               <div>
-                <h3>{featuredEvent.title}</h3>
+                <h3><Link to={`/actuaciones/${featuredEvent.id}`}>{featuredEvent.title}</Link></h3>
                 <p>{featuredEvent.description}</p>
+                <p>{formatPublicDate(featuredEvent.date)}{featuredEvent.time ? ` · ${featuredEvent.time.slice(0, 5)}` : ''}</p>
               </div>
               <span className={`badge ${featuredEvent.status}`}>{featuredEvent.status}</span>
             </div>
-          ) : <div className="empty-state"><p>No hay actuaciones publicadas por el momento.</p></div>}
+          ) : <div className="empty-state"><p>No hay próximas actuaciones anunciadas por el momento.</p></div>}
         </div>
       </section> : null}
 
@@ -641,17 +723,15 @@ function HomePage() {
               {publishedNews.slice(0, 3).map((item) => (
                 <article key={item.id} className="feature-card">
                   <span className="card-tag">{item.category}</span>
-                  {item.image
-                    ? /\.(mp4|webm)(?:\?|$)/i.test(item.image)
-                      ? <video className="news-card-image" controls src={item.image}>Tu navegador no puede reproducir este vídeo.</video>
-                      : <img className="news-card-image" src={item.image} alt="" />
-                    : null}
-                  <h3>{item.title}</h3>
+                  <NewsMedia item={item} />
+                  <h3><Link to={newsPath(item)}>{item.title}</Link></h3>
                   <p>{item.summary}</p>
+                  <Link className="button secondary" to={newsPath(item)}>Leer noticia</Link>
                 </article>
               ))}
             </div>
           )}
+          {publishedNews.length > 0 ? <Link className="button secondary" to="/noticias">Ver todas las noticias</Link> : null}
         </div>
       </section>
     </>
@@ -769,38 +849,369 @@ function RepertoireDetailPage() {
   );
 }
 
+type AgendaView = 'month' | 'week' | 'day' | 'list';
+type AgendaStatusFilter = 'all' | 'upcoming' | 'past' | 'cancelled';
+
+function dateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function startOfWeek(date: Date): Date {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  return start;
+}
+
+function shiftDate(date: Date, view: AgendaView, amount: number): Date {
+  const shifted = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  if (view === 'month') shifted.setMonth(shifted.getMonth() + amount);
+  else shifted.setDate(shifted.getDate() + amount * (view === 'week' ? 7 : 1));
+  return shifted;
+}
+
+function AgendaEventCard({ event }: { event: EventItem }) {
+  const dateLabel = event.date ? formatPublicDate(event.date) : event.dateLabel;
+  return (
+    <article className="event-card">
+      <div className="event-card-header">
+        <h3><Link to={`/actuaciones/${encodeURIComponent(event.id)}`}>{event.title}</Link></h3>
+        <span className={`badge ${event.status}`}>{event.status}</span>
+      </div>
+      <p>{event.description}</p>
+      <ul className="event-meta">
+        <li>Tipo: {event.type}</li>
+        {event.venue ? <li>Lugar: {event.venue}</li> : null}
+        {event.location ? <li>Localidad: {event.location}</li> : null}
+        <li>Fecha: {dateLabel}{event.time ? ` · ${event.time.slice(0, 5)}` : ''}</li>
+      </ul>
+      <Link className="button secondary" to={`/actuaciones/${encodeURIComponent(event.id)}`}>Detalles y repertorio</Link>
+    </article>
+  );
+}
+
 function EventsPage() {
   const { events: eventItems } = usePublicData();
-  const orderedEvents = useMemo(
-    () => [...eventItems].sort((a, b) => a.title.localeCompare(b.title)),
+  const [view, setView] = useState<AgendaView>('list');
+  const [statusFilter, setStatusFilter] = useState<AgendaStatusFilter>('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const types = useMemo(
+    () => [...new Set(eventItems.map((event) => event.type).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
     [eventItems],
   );
+  const filteredEvents = useMemo(() => eventItems
+    .filter((event) => typeFilter === 'all' || event.type === typeFilter)
+    .filter((event) => {
+      const date = eventDate(event);
+      if (statusFilter === 'cancelled') return event.status === 'cancelada';
+      if (statusFilter === 'upcoming') return event.status === 'proxima' && (!date || date >= today);
+      if (statusFilter === 'past') return event.status === 'celebrada' || Boolean(date && date < today);
+      return true;
+    })
+    .sort((a, b) => {
+      const firstDate = eventDate(a)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      const secondDate = eventDate(b)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      return firstDate - secondDate || a.title.localeCompare(b.title, 'es');
+    }), [eventItems, statusFilter, typeFilter]);
+  const datedEvents = filteredEvents.filter((event) => eventDate(event));
+  const undatedCount = filteredEvents.length - datedEvents.length;
+  const monthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(selectedDate);
+  const weekStart = startOfWeek(selectedDate);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 6);
+  const weekLabel = `${formatPublicDate(dateKey(weekStart))} – ${formatPublicDate(dateKey(weekEnd))}`;
+  const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const firstDay = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
+  const monthOffset = (firstDay.getDay() + 6) % 7;
+  const monthDayCount = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + 1, 0).getDate();
+  const monthCellCount = Math.ceil((monthOffset + monthDayCount) / 7) * 7;
+  const monthDates = Array.from({ length: monthCellCount }, (_, index) =>
+    new Date(selectedDate.getFullYear(), selectedDate.getMonth(), index - monthOffset + 1));
+  const weekDates = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(weekStart);
+    date.setDate(date.getDate() + index);
+    return date;
+  });
+  const dateEvents = (date: Date) => datedEvents.filter((event) => {
+    const eventDay = eventDate(event);
+    return eventDay ? dateKey(eventDay) === dateKey(date) : false;
+  });
+
+  function navigateAgenda(direction: -1 | 1) {
+    setSelectedDate((current) => shiftDate(current, view, direction));
+  }
 
   return (
     <div className="container section-page">
-      <PageHeader title="Actuaciones" subtitle="Listado gestionable por el administrador" />
-      {orderedEvents.length === 0 ? (
-        <div className="empty-state large">
-          <p>Próximamente se anunciarán nuevas actuaciones.</p>
-        </div>
+      <PageHeader title="Agenda de actuaciones" subtitle="Consulta las próximas actuaciones y el archivo de eventos de la agrupación" />
+      {eventItems.length === 0 ? (
+        <div className="empty-state large"><p>Próximamente se anunciarán nuevas actuaciones.</p></div>
       ) : (
-        <div className="card-grid two-col">
-          {orderedEvents.map((event) => (
-            <article key={event.id} className="event-card">
-              <div className="event-card-header">
-                <h3>{event.title}</h3>
-                <span className={`badge ${event.status}`}>{event.status}</span>
+        <>
+          <div className="agenda-toolbar">
+            <div className="agenda-view-controls" role="group" aria-label="Vista de la agenda">
+              {([
+                ['month', 'Mes'],
+                ['week', 'Semana'],
+                ['day', 'Día'],
+                ['list', 'Lista'],
+              ] as const).map(([value, label]) => (
+                <button key={value} type="button" className={`button ${view === value ? 'primary' : 'secondary'}`} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>
+              ))}
+            </div>
+            <div className="agenda-filters">
+              <label>
+                Tipo de evento
+                <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+                  <option value="all">Todos los tipos</option>
+                  {types.map((type) => <option key={type} value={type}>{type}</option>)}
+                </select>
+              </label>
+              <label>
+                Periodo
+                <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as AgendaStatusFilter)}>
+                  <option value="all">Todos</option>
+                  <option value="upcoming">Próximos</option>
+                  <option value="past">Archivo de eventos pasados</option>
+                  <option value="cancelled">Cancelados</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          {view !== 'list' ? (
+            <div className="agenda-date-navigation">
+              <button type="button" className="button secondary" aria-label="Periodo anterior" onClick={() => navigateAgenda(-1)}>←</button>
+              <strong>{view === 'month' ? monthLabel : view === 'week' ? weekLabel : formatPublicDate(dateKey(selectedDate))}</strong>
+              <button type="button" className="button secondary" aria-label="Periodo siguiente" onClick={() => navigateAgenda(1)}>→</button>
+              <button type="button" className="button secondary" onClick={() => setSelectedDate(new Date())}>Hoy</button>
+            </div>
+          ) : null}
+
+          {view === 'month' ? (
+            <div className="agenda-month-grid" role="grid" aria-label={`Agenda de ${monthLabel}`}>
+              {weekdays.map((weekday) => <div key={weekday} className="agenda-weekday" role="columnheader">{weekday}</div>)}
+              {monthDates.map((date) => {
+                const eventsForDay = dateEvents(date);
+                const isCurrentMonth = date.getMonth() === selectedDate.getMonth();
+                return (
+                  <div key={dateKey(date)} className={`agenda-day-cell ${isCurrentMonth ? '' : 'is-outside-month'}`} role="gridcell" aria-label={`${date.getDate()} ${new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(date)}`}>
+                    <span className="agenda-day-number">{date.getDate()}</span>
+                    {eventsForDay.map((event) => (
+                      <Link key={event.id} className="agenda-event-link" to={`/actuaciones/${encodeURIComponent(event.id)}`}>{event.title}</Link>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {view === 'week' ? (
+            <div className="agenda-week-grid">
+              {weekDates.map((date, index) => (
+                <section key={dateKey(date)} className="agenda-week-day">
+                  <h3>{weekdays[index]} <span>{date.getDate()}</span></h3>
+                  {dateEvents(date).map((event) => <Link key={event.id} to={`/actuaciones/${encodeURIComponent(event.id)}`}>{event.time ? `${event.time.slice(0, 5)} · ` : ''}{event.title}</Link>)}
+                </section>
+              ))}
+            </div>
+          ) : null}
+
+          {view === 'day' ? (
+            <div className="agenda-day-view">
+              {dateEvents(selectedDate).length ? dateEvents(selectedDate).map((event) => <AgendaEventCard key={event.id} event={event} />) : <p className="empty-state">No hay eventos para este día.</p>}
+            </div>
+          ) : null}
+
+          {view === 'list' ? (
+            filteredEvents.length ? (
+              <div className="card-grid two-col">
+                {filteredEvents.map((event) => <AgendaEventCard key={event.id} event={event} />)}
               </div>
-              <p>{event.description}</p>
-              <ul className="event-meta">
-                <li>Tipo: {event.type}</li>
-                <li>Localidad: {event.location}</li>
-                <li>Fecha: {event.dateLabel}</li>
-              </ul>
-            </article>
-          ))}
-        </div>
+            ) : <p className="empty-state">No hay eventos para los filtros seleccionados.</p>
+          ) : null}
+
+          {view !== 'list' && undatedCount > 0 ? (
+            <p className="helper-text">{undatedCount} evento(s) sin fecha concreta; consúltalos en la vista de lista.</p>
+          ) : null}
+        </>
       )}
+    </div>
+  );
+}
+
+function EventDetailPage() {
+  const { eventId } = useParams();
+  const { events: eventItems } = usePublicData();
+  const event = eventItems.find((item) => item.id === eventId);
+  if (!event) return <NotFoundPage />;
+
+  return (
+    <div className="container section-page">
+      <PageHeader title={event.title} subtitle={`${event.type} · ${event.location || event.venue || 'AM VS'}`} />
+      <article className="event-detail">
+        <span className={`badge ${event.status}`}>{event.status}</span>
+        {event.description ? <p>{event.description}</p> : null}
+        <ul className="event-meta">
+          <li>Fecha: {event.date ? formatPublicDate(event.date) : event.dateLabel}{event.time ? ` · ${event.time.slice(0, 5)}` : ''}</li>
+          {event.venue ? <li>Lugar: {event.venue}</li> : null}
+          {event.location ? <li>Localidad: {event.location}</li> : null}
+        </ul>
+        <section className="event-detail-repertoire">
+          <h2>Repertorio de la actuación</h2>
+          {event.repertoire?.length ? (
+            <ol>
+              {event.repertoire.map((item) => (
+                <li key={item.id}>
+                  <Link to={repertoirePath(item)}>{item.title}</Link>
+                  {item.author ? ` · ${item.author}` : ''}
+                </li>
+              ))}
+            </ol>
+          ) : <p className="empty-state">El repertorio de esta actuación todavía no se ha publicado.</p>}
+        </section>
+        <Link to="/actuaciones" className="button secondary">Volver a la agenda</Link>
+      </article>
+    </div>
+  );
+}
+
+function NewsMedia({ item }: { item: NewsItem }) {
+  if (!item.image) return null;
+  if (/\.(mp4|webm)(?:\?|$)/i.test(item.image)) {
+    return <video className="news-card-image" controls preload="metadata" src={item.image} aria-label={`Vídeo de ${item.title}`}>Tu navegador no puede reproducir este vídeo.</video>;
+  }
+  return <img className="news-card-image" src={item.image} alt={item.title} loading="lazy" decoding="async" />;
+}
+
+function NewsCard({ item }: { item: NewsItem }) {
+  return (
+    <article className="feature-card news-card">
+      {item.featured ? <span className="card-tag">Destacada · {item.category}</span> : <span className="card-tag">{item.category}</span>}
+      <NewsMedia item={item} />
+      <p className="news-date">{formatPublicDate(item.date)}</p>
+      <h2><Link to={newsPath(item)}>{item.title}</Link></h2>
+      <p>{item.summary}</p>
+      <Link className="button secondary" to={newsPath(item)}>Leer noticia</Link>
+    </article>
+  );
+}
+
+function NewsPage() {
+  const { news: newsItems } = usePublicData();
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const categories = useMemo(
+    () => [...new Set(newsItems.map((item) => item.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
+    [newsItems],
+  );
+  const filteredNews = useMemo(() => newsItems
+    .filter((item) => category === 'all' || item.category === category)
+    .filter((item) => {
+      const query = search.trim().toLocaleLowerCase('es');
+      return !query || [item.title, item.summary, item.content ?? '', item.category].some((value) => value.toLocaleLowerCase('es').includes(query));
+    })
+    .sort((a, b) => {
+      const firstDate = Date.parse(b.date);
+      const secondDate = Date.parse(a.date);
+      return (Number.isNaN(firstDate) ? 0 : firstDate) - (Number.isNaN(secondDate) ? 0 : secondDate);
+    }), [newsItems, category, search]);
+  const featuredNews = filteredNews.filter((item) => item.featured);
+  const otherNews = filteredNews.filter((item) => !item.featured);
+
+  return (
+    <div className="container section-page">
+      <PageHeader title="Noticias" subtitle="Actualidad y novedades de la Agrupación Musical Virgen de la Soledad" />
+      <div className="news-filters">
+        <label>
+          Buscar noticias
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Título, contenido o categoría" />
+        </label>
+        <label>
+          Categoría
+          <select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <option value="all">Todas las categorías</option>
+            {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
+      </div>
+      {filteredNews.length === 0 ? (
+        <div className="empty-state large"><p>{newsItems.length ? 'No hay noticias que coincidan con los filtros.' : 'Todavía no hay noticias publicadas.'}</p></div>
+      ) : (
+        <>
+          {featuredNews.length ? (
+            <section className="news-section">
+              <h2>Noticias destacadas</h2>
+              <div className="card-grid three-col">{featuredNews.map((item) => <NewsCard key={item.id} item={item} />)}</div>
+            </section>
+          ) : null}
+          {otherNews.length ? (
+            <section className="news-section">
+              <h2>{featuredNews.length ? 'Más noticias' : 'Todas las noticias'}</h2>
+              <div className="card-grid three-col">{otherNews.map((item) => <NewsCard key={item.id} item={item} />)}</div>
+            </section>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function NewsDetailPage() {
+  const { slug } = useParams();
+  const { news: newsItems } = usePublicData();
+  const [shareMessage, setShareMessage] = useState('');
+  const [shareError, setShareError] = useState('');
+  const article = newsItems.find((item) => newsSlug(item) === slug);
+  if (!article) return <NotFoundPage />;
+  const selectedArticle = article;
+
+  const relatedNews = newsItems
+    .filter((item) => item.id !== selectedArticle.id && item.category === selectedArticle.category)
+    .slice(0, 3);
+
+  async function shareArticle() {
+    setShareMessage('');
+    setShareError('');
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: selectedArticle.title, text: selectedArticle.summary, url: window.location.href });
+        return;
+      }
+      if (!navigator.clipboard?.writeText) {
+        setShareError('Este navegador no permite compartir o copiar el enlace automáticamente.');
+        return;
+      }
+      await navigator.clipboard.writeText(window.location.href);
+      setShareMessage('Enlace copiado al portapapeles.');
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setShareError(`No se pudo compartir la noticia: ${error instanceof Error ? error.message : 'error desconocido'}`);
+    }
+  }
+
+  return (
+    <div className="container section-page">
+      <PageHeader title={selectedArticle.title} subtitle={`${selectedArticle.category} · ${formatPublicDate(selectedArticle.date)}`} />
+      <article className="news-detail">
+        <NewsMedia item={selectedArticle} />
+        <p className="news-summary">{selectedArticle.summary}</p>
+        {selectedArticle.content ? <div className="news-article-content">{selectedArticle.content}</div> : null}
+        <div className="news-share">
+          <button type="button" className="button secondary" onClick={() => { void shareArticle(); }}>Compartir noticia</button>
+          {shareMessage ? <span role="status">{shareMessage}</span> : null}
+          {shareError ? <span className="error-text" role="alert">{shareError}</span> : null}
+        </div>
+      </article>
+      {relatedNews.length ? (
+        <section className="news-section">
+          <h2>Noticias relacionadas</h2>
+          <div className="card-grid three-col">{relatedNews.map((item) => <NewsCard key={item.id} item={item} />)}</div>
+        </section>
+      ) : null}
+      <Link to="/noticias" className="button secondary">Volver a noticias</Link>
     </div>
   );
 }
@@ -1556,9 +1967,14 @@ function NotFoundPage() {
 
   return (
     <div className="container section-page not-found">
+      <span className="eyebrow">AM VS</span>
       <h1>404</h1>
-      <p>No se ha encontrado la ruta <strong>{location.pathname}</strong>.</p>
-      <Link to="/" className="button primary">Volver al inicio</Link>
+      <h2>No encontramos esta página</h2>
+      <p>La dirección <strong>{location.pathname}</strong> no está disponible o ya no existe.</p>
+      <div className="not-found-actions">
+        <Link to="/" className="button primary">Volver al inicio</Link>
+        <Link to="/actuaciones" className="button secondary">Ver la agenda</Link>
+      </div>
     </div>
   );
 }

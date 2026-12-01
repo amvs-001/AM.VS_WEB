@@ -58,13 +58,6 @@ function isSocialLink(value: unknown): value is SocialLink {
     && /^https?:\/\//i.test(row.url);
 }
 
-function eventType(value: string): EventItem['type'] {
-  if (value === 'Semana Santa' || value === 'Certámenes' || value === 'Concierto' || value === 'Procesión' || value === 'Especial') {
-    return value;
-  }
-  return 'Especial';
-}
-
 function mapEvent(row: Record<string, unknown>): EventItem {
   const rawStatus = text(row, 'estado', 'status');
   const status: EventItem['status'] =
@@ -76,9 +69,12 @@ function mapEvent(row: Record<string, unknown>): EventItem {
     title: text(row, 'titulo', 'title'),
     description: text(row, 'descripcion', 'description'),
     location: text(row, 'localidad', 'location'),
-    type: eventType(text(row, 'tipo', 'type')),
+    venue: text(row, 'lugar') || undefined,
+    type: text(row, 'tipo', 'type') || 'Otro',
     status,
     dateLabel: date || 'Por anunciar',
+    date: date || undefined,
+    time: text(row, 'hora') || undefined,
   };
 }
 
@@ -86,10 +82,13 @@ function mapNews(row: Record<string, unknown>): NewsItem {
   return {
     id: text(row, 'id'),
     title: text(row, 'titulo', 'title'),
+    slug: text(row, 'slug') || undefined,
     category: text(row, 'categoria', 'category'),
     summary: text(row, 'resumen', 'summary'),
+    content: text(row, 'contenido') || undefined,
     date: text(row, 'fecha_publicacion', 'fecha_publicación', 'date'),
     status: 'publicada',
+    featured: boolean(row, 'destacada'),
     image: text(row, 'imagen', 'image') || undefined,
   };
 }
@@ -229,6 +228,7 @@ export async function fetchPublicData() {
     eventsResponse,
     newsResponse,
     repertoireResponse,
+    eventRepertoireResponse,
     galleryResponse,
     galleryItemsResponse,
     membersResponse,
@@ -240,6 +240,7 @@ export async function fetchPublicData() {
     supabase.from('events').select('*').order('fecha', { ascending: true }),
     fetchNews(supabase),
     supabase.from('repertoire').select('*').order('titulo', { ascending: true }),
+    supabase.from('event_repertoire').select('event_id, repertoire_id, orden').order('orden', { ascending: true }),
     supabase.from('gallery_albums').select('*').order('fecha', { ascending: false }),
     supabase.from('gallery_items').select('*').order('orden', { ascending: true }),
     supabase.from('members').select('*').eq('visible', true).order('orden', { ascending: true }),
@@ -264,6 +265,17 @@ export async function fetchPublicData() {
   const failedResponse = responses.find((response) => response.error);
   if (failedResponse?.error) {
     throw new Error(`No se pudieron leer los datos públicos de Supabase: ${failedResponse.error.message}`);
+  }
+  const missingEventRepertoireTable = eventRepertoireResponse.error?.code === '42P01'
+    || eventRepertoireResponse.error?.code === 'PGRST205';
+  if (eventRepertoireResponse.error && !missingEventRepertoireTable) {
+    throw new Error(`No se pudo leer el repertorio de las actuaciones: ${eventRepertoireResponse.error.message}`);
+  }
+  if (missingEventRepertoireTable) {
+    console.error(
+      'Falta public.event_repertoire en Supabase. Se mostrarán las actuaciones sin repertorio asociado. ' +
+        'Ejecuta supabase/phase3_events_public_content.sql para activar esta función.'
+    );
   }
 
   const settingRows = (settingsResponse.data ?? []) as Array<Record<string, unknown>>;
@@ -319,6 +331,17 @@ export async function fetchPublicData() {
     sponsors: isVisible('visibility_sponsors', defaultSiteVisibility.sponsors),
     contact: isVisible('visibility_contact', defaultSiteVisibility.contact),
   };
+  const repertoireItems = ((repertoireResponse.data ?? []) as Array<Record<string, unknown>>).map(mapRepertoire);
+  const repertoireById = new Map(repertoireItems.map((item) => [item.id, item]));
+  const repertoireByEvent = new Map<string, RepertoireItem[]>();
+  for (const row of (eventRepertoireResponse.data ?? []) as Array<Record<string, unknown>>) {
+    const eventId = text(row, 'event_id');
+    const repertoireItem = repertoireById.get(text(row, 'repertoire_id'));
+    if (!eventId || !repertoireItem) continue;
+    const assignedItems = repertoireByEvent.get(eventId) ?? [];
+    assignedItems.push(repertoireItem);
+    repertoireByEvent.set(eventId, assignedItems);
+  }
 
   return {
     source: 'supabase' as const,
@@ -326,9 +349,12 @@ export async function fetchPublicData() {
     visibility,
     customPages: ((customPagesResponse.data ?? []) as Array<Record<string, unknown>>).map(mapCustomPage),
     socialLinks: publicSocialLinks,
-    events: ((eventsResponse.data ?? []) as Array<Record<string, unknown>>).map(mapEvent),
+    events: ((eventsResponse.data ?? []) as Array<Record<string, unknown>>).map((row) => {
+      const event = mapEvent(row);
+      return { ...event, repertoire: repertoireByEvent.get(event.id) ?? [] };
+    }),
     news: ((newsResponse.data ?? []) as Array<Record<string, unknown>>).map(mapNews),
-    repertoire: ((repertoireResponse.data ?? []) as Array<Record<string, unknown>>).map(mapRepertoire),
+    repertoire: repertoireItems,
     galleryAlbums: ((galleryResponse.data ?? []) as Array<Record<string, unknown>>).map((row) => ({
       ...mapAlbum(row),
       items: galleryItemsByAlbum.get(text(row, 'id')) ?? [],

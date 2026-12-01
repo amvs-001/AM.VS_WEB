@@ -33,6 +33,7 @@ create table if not exists news (
   contenido text,
   imagen text,
   categoria text not null default 'General',
+  destacada boolean not null default false,
   estado text not null default 'borrador' check (estado in ('borrador', 'publicada')),
   fecha_publicacion date,
   programada_para timestamptz,
@@ -41,7 +42,8 @@ create table if not exists news (
 );
 
 alter table public.news
-  add column if not exists programada_para timestamptz;
+  add column if not exists programada_para timestamptz,
+  add column if not exists destacada boolean not null default false;
 
 create table if not exists repertoire (
   id uuid primary key default gen_random_uuid(),
@@ -55,6 +57,14 @@ create table if not exists repertoire (
   imagen_url text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+create table if not exists event_repertoire (
+  event_id uuid not null references events(id) on delete cascade,
+  repertoire_id uuid not null references repertoire(id) on delete cascade,
+  orden integer not null default 0,
+  created_at timestamptz not null default now(),
+  primary key (event_id, repertoire_id)
 );
 
 create table if not exists gallery_albums (
@@ -147,6 +157,7 @@ create table if not exists custom_pages (
 create index if not exists idx_events_estado on events(estado);
 create index if not exists idx_events_fecha on events(fecha);
 create index if not exists idx_news_estado on news(estado);
+create index if not exists idx_event_repertoire_order on event_repertoire(event_id, orden);
 create index if not exists idx_repertoire_categoria on repertoire(categoria);
 create index if not exists idx_gallery_albums_categoria on gallery_albums(categoria);
 create index if not exists idx_members_visible on members(visible);
