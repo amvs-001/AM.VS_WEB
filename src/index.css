@@ -2044,3 +2044,367 @@ small {
     align-items: start;
   }
 }
+
+.button-row,
+.rehearsal-toolbar,
+.notification-toolbar,
+.notification-heading,
+.admin-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.button-row {
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.button.danger {
+  border: 1px solid rgba(164, 47, 47, 0.24);
+  background: rgba(164, 47, 47, 0.1);
+  color: #8d2929;
+}
+
+.rehearsal-form {
+  margin: 1rem 0 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.rehearsal-form h3 {
+  margin-top: 0;
+}
+
+.rehearsal-toolbar,
+.notification-toolbar {
+  margin: 1rem 0;
+}
+
+.rehearsal-toolbar label,
+.notification-toolbar label {
+  min-width: min(230px, 100%);
+}
+
+.rehearsal-card,
+.notification-item,
+.backup-run-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.rehearsal-card h3 {
+  margin: 0 0 0.4rem;
+}
+
+.rehearsal-card p {
+  margin: 0.35rem 0;
+}
+
+.rehearsal-card.is-cancelled {
+  opacity: 0.72;
+}
+
+.status-pill {
+  display: inline-block;
+  margin-top: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(164, 47, 47, 0.1);
+  color: #8d2929;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.notification-heading {
+  align-items: flex-start;
+}
+
+.notification-heading h2,
+.notification-heading p {
+  margin: 0 0 0.35rem;
+}
+
+.notification-preferences {
+  margin: 1rem 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.notification-preferences summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.notification-preference-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 1rem;
+  margin-top: 1rem;
+}
+
+.notification-preference-list label,
+.maintenance-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.notification-preference-list input,
+.maintenance-toggle input {
+  width: 1.1rem;
+  min-height: 1.1rem;
+  margin: 0;
+}
+
+.notification-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-item {
+  align-items: center;
+  margin-top: 0;
+}
+
+.notification-item.is-unread {
+  border-left: 4px solid var(--gold-500);
+}
+
+.notification-open {
+  display: grid;
+  flex: 1;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notification-title {
+  font-weight: 750;
+}
+
+.notification-open time {
+  color: var(--slate);
+  font-size: 0.85rem;
+}
+
+.notification-mark-read {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--forest-800);
+}
+
+.admin-section-heading {
+  align-items: flex-start;
+}
+
+.activity-table-wrap {
+  overflow-x: auto;
+  margin-top: 1rem;
+}
+
+.activity-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.activity-table th,
+.activity-table td {
+  padding: 0.65rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.system-status-grid,
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.system-status-grid .summary-card small {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.backup-run-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backup-run-list li {
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.analytics-ranking {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.analytics-ranking h3 {
+  margin-top: 0;
+}
+
+.analytics-ranking ol {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding-left: 1.3rem;
+}
+
+.analytics-ranking li {
+  padding-left: 0.2rem;
+}
+
+.analytics-ranking ol:not(.analytics-bars) li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.analytics-ranking li span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.analytics-bars {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.analytics-bars li,
+.analytics-device {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(4rem, 1fr) 2.5rem;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.analytics-bars time {
+  font-size: 0.8rem;
+}
+
+.analytics-bar-track {
+  display: block;
+  overflow: hidden;
+  height: 0.65rem;
+  border-radius: 99px;
+  background: rgba(11, 23, 49, 0.1);
+}
+
+.analytics-bar-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--forest-700);
+}
+
+.analytics-device {
+  margin: 0.7rem 0;
+}
+
+.maintenance-page {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 100vh;
+  padding: 2rem;
+  background: radial-gradient(circle at top, rgba(216, 179, 90, 0.2), transparent 40%), var(--ivory);
+  color: var(--charcoal);
+  text-align: center;
+}
+
+.maintenance-page h1 {
+  margin: 0.6rem 0;
+}
+
+.maintenance-page p {
+  max-width: 38rem;
+}
+
+.maintenance-logo {
+  width: min(7rem, 30vw);
+  height: auto;
+  margin-bottom: 1rem;
+}
+
+:root[data-theme='dark'] .rehearsal-form,
+:root[data-theme='dark'] .rehearsal-card,
+:root[data-theme='dark'] .notification-item,
+:root[data-theme='dark'] .notification-preferences,
+:root[data-theme='dark'] .backup-run-list li,
+:root[data-theme='dark'] .analytics-ranking {
+  border-color: rgba(225, 233, 243, 0.14);
+  background: #18212b;
+  color: var(--charcoal);
+}
+
+:root[data-theme='dark'] .notification-mark-read {
+  border-color: rgba(225, 233, 243, 0.2);
+  color: var(--gold-500);
+}
+
+:root[data-theme='dark'] .analytics-bar-track {
+  background: rgba(225, 233, 243, 0.15);
+}
+
+:root[data-theme='dark'] .analytics-bar-track > span {
+  background: var(--gold-500);
+}
+
+:root[data-theme='dark'] .maintenance-page {
+  background: radial-gradient(circle at top, rgba(216, 179, 90, 0.1), transparent 40%), #101419;
+  color: var(--charcoal);
+}
+
+@media (max-width: 720px) {
+  .button-row,
+  .rehearsal-toolbar,
+  .notification-toolbar,
+  .notification-heading,
+  .admin-section-heading,
+  .rehearsal-card,
+  .notification-item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .notification-preference-list,
+  .system-status-grid,
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .activity-table {
+    min-width: 36rem;
+  }
+}

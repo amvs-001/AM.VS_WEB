@@ -74,6 +74,11 @@ export function PrivacyPolicyPage({ settings }: { settings: SiteSettings }) {
             sobre reproductores externos se guardan en el almacenamiento local del navegador.
           </li>
           <li>
+            Para conocer el uso general del sitio, Supabase guarda conteos agregados de vistas por día, ruta pública
+            y categoría estimada de dispositivo. Esta tabla no incluye IP, cuenta, correo, identificadores ni
+            parámetros de URL, y no permite obtener visitantes únicos.
+          </li>
+          <li>
             Si envías una solicitud de contratación, se guardan nombre, entidad, correo, teléfono, localidad,
             fecha y tipo del evento y el mensaje en Supabase para poder responderte. Solo Administración puede
             consultar esas solicitudes desde el panel y no se envía un correo automático.
@@ -93,7 +98,8 @@ export function PrivacyPolicyPage({ settings }: { settings: SiteSettings }) {
       <section>
         <h2>Proveedores y transferencias</h2>
         <p>
-          La web se publica mediante GitHub Pages y usa Supabase para autenticación y almacenamiento de perfiles.
+          La web se publica mediante GitHub Pages y usa Supabase para autenticación, datos y conteos agregados de
+          uso. Supabase puede procesar datos técnicos de las solicitudes según sus propias condiciones y políticas.
           Cuando se permite un reproductor externo, YouTube, TikTok, Vimeo o SoundCloud pueden recibir datos
           técnicos como la dirección IP y aplicar sus propias tecnologías. La política de cookies explica cómo
           bloquearlos o retirar el permiso.
@@ -119,7 +125,9 @@ export function CookiePolicyPage({ onOpenPreferences }: { onOpenPreferences: () 
       <section>
         <h2>Qué utiliza esta web</h2>
         <p>
-          La aplicación no incorpora analítica ni publicidad. No instala cookies propias de seguimiento. Usa
+          La aplicación registra en Supabase conteos agregados de vistas de páginas públicas, agrupados por día,
+          ruta y categoría estimada de dispositivo; no son visitantes únicos ni se usan cookies o identificadores
+          de seguimiento para este conteo. No incorpora publicidad ni instala cookies propias de seguimiento. Usa
           almacenamiento local del navegador para recordar el tema visual y las preferencias de privacidad, y
           almacenamiento de sesión para restaurar la posición de lectura. El service worker guarda recursos de la
           aplicación para que pueda abrirse sin conexión. Supabase guarda la sesión de acceso del usuario para

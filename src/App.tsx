@@ -15,10 +15,15 @@ const AdminPageManager = lazy(() => import('./components/AdminPageManager'));
 const AdminUserRequests = lazy(() => import('./components/AdminUserRequests'));
 const AdminMusicManager = lazy(() => import('./components/AdminMusicManager'));
 const ComponentMusicArea = lazy(() => import('./components/ComponentMusicArea'));
+const NotificationCenter = lazy(() => import('./components/NotificationCenter'));
+const RehearsalManager = lazy(() => import('./components/RehearsalManager'));
+const AdminOperations = lazy(() => import('./components/AdminOperations'));
 
 const initialPublicData: PublicData = {
   source: 'local',
   siteSettings,
+  maintenanceMode: false,
+  maintenanceMessage: 'Estamos realizando tareas de mantenimiento. Volveremos pronto.',
   visibility: defaultSiteVisibility,
   customPages: [],
   socialLinks,
@@ -106,7 +111,14 @@ function readTheme(): Theme {
 
 function RouteMetadata() {
   const { pathname } = useLocation();
-  const { repertoire: repertoireItems, customPages, siteSettings, events: eventItems, news: newsItems } = usePublicData();
+  const {
+    repertoire: repertoireItems,
+    customPages,
+    siteSettings,
+    events: eventItems,
+    news: newsItems,
+    maintenanceMode,
+  } = usePublicData();
 
   useEffect(() => {
     const repertoireItem = repertoireItems.find((item) => repertoirePath(item) === pathname);
@@ -195,9 +207,15 @@ function RouteMetadata() {
             title: `${siteSettings.siglas} | ${siteSettings.name}`,
             description: `Web oficial de ${siteSettings.name}, agrupación musical de Doña Mencía.`,
           });
+    const metadata = maintenanceMode && pathname !== '/admin'
+      ? {
+          title: 'Mantenimiento temporal | AM VS',
+          description: 'La web de AM VS está temporalmente en mantenimiento.',
+        }
+      : page;
     const siteUrl = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/+$/, '');
     const canonicalUrl = `${siteUrl}${pathname}`;
-    document.title = page.title;
+    document.title = metadata.title;
 
     const updateMeta = (attribute: string, key: string, content: string) => {
       let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
@@ -209,13 +227,17 @@ function RouteMetadata() {
       element.content = content;
     };
 
-    updateMeta('name', 'description', page.description);
-    updateMeta('property', 'og:title', page.title);
-    updateMeta('property', 'og:description', page.description);
+    updateMeta('name', 'description', metadata.description);
+    updateMeta('property', 'og:title', metadata.title);
+    updateMeta('property', 'og:description', metadata.description);
     updateMeta('property', 'og:url', canonicalUrl);
-    updateMeta('name', 'twitter:title', page.title);
-    updateMeta('name', 'twitter:description', page.description);
-    updateMeta('name', 'robots', isPrivateRoute || isNotFound ? 'noindex, nofollow' : 'index, follow');
+    updateMeta('name', 'twitter:title', metadata.title);
+    updateMeta('name', 'twitter:description', metadata.description);
+    updateMeta(
+      'name',
+      'robots',
+      isPrivateRoute || isNotFound || (maintenanceMode && pathname !== '/admin') ? 'noindex, nofollow' : 'index, follow',
+    );
 
     let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) {
@@ -224,7 +246,41 @@ function RouteMetadata() {
       document.head.appendChild(canonical);
     }
     canonical.href = canonicalUrl;
-  }, [pathname, repertoireItems, customPages, siteSettings.name, siteSettings.siglas, eventItems, newsItems]);
+  }, [pathname, repertoireItems, customPages, siteSettings.name, siteSettings.siglas, eventItems, newsItems, maintenanceMode]);
+
+  return null;
+}
+
+let lastTrackedPublicPath = '';
+
+function PublicPageViewTracker({ isLoading }: { isLoading: boolean }) {
+  const { pathname } = useLocation();
+  const { maintenanceMode } = usePublicData();
+
+  useEffect(() => {
+    const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+      || window.location.hostname.endsWith('.local');
+    if (
+      !supabase
+      || isLoading
+      || maintenanceMode
+      || isLocalHost
+      || pathname.startsWith('/admin')
+      || pathname.startsWith('/registro')
+      || pathname.startsWith('/zona-componente')
+      || lastTrackedPublicPath === pathname
+    ) {
+      return;
+    }
+
+    lastTrackedPublicPath = pathname;
+    const width = window.innerWidth;
+    const device = width < 640 ? 'mobile' : width < 1024 ? 'tablet' : 'desktop';
+    void supabase.rpc('record_public_page_view', { p_path: pathname, p_device: device })
+      .then(({ error }) => {
+        if (error) console.error(`No se pudo registrar la vista pública de ${pathname}:`, error.message);
+      });
+  }, [isLoading, maintenanceMode, pathname]);
 
   return null;
 }
@@ -418,12 +474,16 @@ const navItems = [
 ];
 
 function App() {
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(readTheme);
   const [publicData, setPublicData] = useState(initialPublicData);
   const [connectionError, setConnectionError] = useState('');
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured);
   const { openCookieSettings } = useCookiePreferences();
+  const maintenanceVisible = !isLoading
+    && publicData.maintenanceMode
+    && location.pathname !== '/admin';
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -473,6 +533,10 @@ function App() {
     <PublicDataContext.Provider value={publicData}>
     <TabPositionRestoration />
     <RouteMetadata />
+    <PublicPageViewTracker isLoading={isLoading} />
+    {maintenanceVisible ? (
+      <MaintenancePage message={publicData.maintenanceMessage} />
+    ) : (
     <div className="app-shell">
       <header className="site-header">
         <div className="container header-inner">
@@ -601,6 +665,7 @@ function App() {
         </div>
       </footer>
     </div>
+    )}
     </PublicDataContext.Provider>
   );
 }
@@ -1699,6 +1764,17 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
             <a href="#admin-users">Usuarios y solicitudes de componentes</a>
             <a href="#admin-music">Gestión musical</a>
             <a href="#admin-pages">Páginas y visibilidad</a>
+            <a href="#admin-rehearsals">Ensayos</a>
+            <a href="#admin-notifications">Notificaciones</a>
+            <a href="#admin-private-notices">Avisos privados</a>
+            <a href="#admin-activity">Registro de actividad</a>
+            {profile.rol === 'Superadministrador' ? (
+              <>
+                <a href="#admin-system-status">Estado y copias</a>
+                <a href="#admin-analytics">Estadísticas</a>
+                <a href="#admin-maintenance">Mantenimiento</a>
+              </>
+            ) : null}
           </>
         ) : null}
         <a href="#admin-content">Editar contenidos</a>
@@ -1727,6 +1803,16 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
         role={profile.rol}
         onPublished={onPublished}
       />
+      <Suspense fallback={<p role="status">Cargando herramientas internas…</p>}>
+        <NotificationCenter userId={session.user.id} />
+        <RehearsalManager canManage />
+        <AdminOperations
+          role={profile.rol}
+          maintenanceMode={publicData.maintenanceMode}
+          maintenanceMessage={publicData.maintenanceMessage}
+          onSettingsUpdated={onPublished}
+        />
+      </Suspense>
 
       <div className="admin-actions">
         <button type="button" className="button secondary" onClick={() => { void supabase?.auth.signOut(); }}>Cerrar sesión</button>
@@ -1953,8 +2039,10 @@ function ComponentAreaPage() {
         </section>
       )}
       {profile && (profile.rol === 'Componente' || profile.es_componente) ? (
-        <Suspense fallback={<p role="status">Cargando tus marchas…</p>}>
+        <Suspense fallback={<p role="status">Cargando tus herramientas privadas…</p>}>
           <ComponentMusicArea userId={session.user.id} repertoire={repertoireItems} />
+          <RehearsalManager canManage={false} />
+          <NotificationCenter userId={session.user.id} />
         </Suspense>
       ) : null}
       <button type="button" className="button secondary" onClick={async () => { await supabase?.auth.signOut(); navigate('/'); }}>Cerrar sesión</button>
@@ -1976,6 +2064,24 @@ function NotFoundPage() {
         <Link to="/actuaciones" className="button secondary">Ver la agenda</Link>
       </div>
     </div>
+  );
+}
+
+function MaintenancePage({ message }: { message: string }) {
+  const { siteSettings: settings } = usePublicData();
+
+  return (
+    <main className="maintenance-page">
+      <img
+        src={settings.logoUrl || `${import.meta.env.BASE_URL}escudoAM.png`}
+        alt=""
+        className="maintenance-logo"
+      />
+      <span className="eyebrow">{settings.siglas}</span>
+      <h1>Mantenimiento temporal</h1>
+      <p>{message || 'Estamos realizando tareas de mantenimiento. Volveremos pronto.'}</p>
+      <Link to="/admin" className="button secondary">Acceso de administración</Link>
+    </main>
   );
 }
 

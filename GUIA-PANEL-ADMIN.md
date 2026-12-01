@@ -182,6 +182,10 @@ La sección **Noticias** permite marcar artículos como destacados. Los artícul
 
 Para comprobar estos cambios en producción, usa registros de prueba claramente identificados y elimínalos al terminar. No alteres actuaciones ni noticias reales durante las pruebas.
 
+### Herramientas internas (Fase 4)
+
+La configuración de ensayos, notificaciones, avisos privados, actividad, estadísticas, mantenimiento y respaldos se documenta en [FASE4-GUIA-OPERATIVA.md](./FASE4-GUIA-OPERATIVA.md). Antes de utilizarlas, ejecuta la migración `supabase/phase4_internal_tools.sql` en el proyecto Supabase y configura el workflow cifrado de GitHub Actions siguiendo esa guía.
+
 ## 6. Pruebas que debes hacer
 
 1. Cierra sesión, entra en `/admin` y pulsa **Continuar con Google** con el correo administrador.
@@ -231,4 +235,4 @@ La indexación no es instantánea ni garantiza una posición concreta. Puede tar
 
 ## 9. Apariencia y privacidad
 
-El botón **Modo oscuro / Modo claro** del menú alterna y recuerda la apariencia en ese navegador. Los reproductores externos permanecen bloqueados hasta aceptar su carga; la preferencia se puede cambiar desde **Cookies → Configurar privacidad** en el pie de página. No hay analítica ni publicidad integradas. Las solicitudes enviadas desde **Contacto** se guardan de forma privada en `contact_requests`; Administrador y Superadministrador pueden cambiar su estado o eliminarlas desde **Solicitudes de contratación** al principio del panel. Si aún no tienes esa tabla o sus políticas, vuelve a ejecutar `supabase/admin_panel_setup.sql`. El aviso legal señala que el NIF/CIF, domicilio social y un canal escrito de privacidad están pendientes de incorporar; complétalos antes de considerar la información legal definitiva.
+El botón **Modo oscuro / Modo claro** del menú alterna y recuerda la apariencia en ese navegador. Los reproductores externos permanecen bloqueados hasta aceptar su carga; la preferencia se puede cambiar desde **Cookies → Configurar privacidad** en el pie de página. La web registra conteos agregados de vistas públicas en Supabase, sin almacenar IP, correo, identificadores ni parámetros de URL en la tabla analítica; no mide visitantes únicos. Las solicitudes enviadas desde **Contacto** se guardan de forma privada en `contact_requests`; Administrador y Superadministrador pueden cambiar su estado o eliminarlas desde **Solicitudes de contratación** al principio del panel. Si aún no tienes esa tabla o sus políticas, vuelve a ejecutar `supabase/admin_panel_setup.sql`. El aviso legal señala que el NIF/CIF, domicilio social y un canal escrito de privacidad están pendientes de incorporar; complétalos antes de considerar la información legal definitiva.

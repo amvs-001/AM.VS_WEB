@@ -211,6 +211,8 @@ export async function fetchPublicData() {
     return {
       source: 'local' as const,
       siteSettings: fallbackSettings,
+      maintenanceMode: false,
+      maintenanceMessage: 'Estamos realizando tareas de mantenimiento. Volveremos pronto.',
       visibility: defaultSiteVisibility,
       customPages: [],
       socialLinks,
@@ -346,6 +348,9 @@ export async function fetchPublicData() {
   return {
     source: 'supabase' as const,
     siteSettings,
+    maintenanceMode: settings.get('maintenance_mode') === 'true',
+    maintenanceMessage: settings.get('maintenance_message')
+      || 'Estamos realizando tareas de mantenimiento. Volveremos pronto.',
     visibility,
     customPages: ((customPagesResponse.data ?? []) as Array<Record<string, unknown>>).map(mapCustomPage),
     socialLinks: publicSocialLinks,

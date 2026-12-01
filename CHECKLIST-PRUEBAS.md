@@ -86,7 +86,21 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Abrir una ruta inexistente directamente en GitHub Pages y comprobar la página 404 y la recuperación de rutas profundas
 - [ ] Eliminar los registros de prueba sin tocar datos reales
 
-## 10. Responsive y accesibilidad
+## 10. Fase 4: herramientas internas
+
+- [ ] Ejecutar `supabase/phase4_internal_tools.sql` después de las migraciones de roles y fases 2–3; comprobar tablas, RLS, RPCs y triggers
+- [ ] Como Administrador, crear, editar y cancelar un ensayo de prueba; comprobar que no existe registro de asistencia y que los componentes activos reciben notificación
+- [ ] Como componente, comprobar que puede consultar ensayos, pero no crearlos ni modificarlos
+- [ ] Confirmar que cada cuenta solo lee y marca como leídas sus propias notificaciones, y que las preferencias se aplican a nuevos avisos
+- [ ] Comprobar la paginación del historial y que el filtro de no leídas incluye avisos más antiguos
+- [ ] En un proyecto de pruebas con cuentas de prueba, comprobar que el aviso privado respeta las preferencias; la interfaz lo envía a todos los componentes activos
+- [ ] Como Administrador, comprobar que ve actividad; como Superadministrador, que ve además estadísticas, copias y mantenimiento
+- [ ] Comprobar que la analítica agrega únicamente fecha, ruta pública y categoría de dispositivo, y excluye rutas privadas
+- [ ] Activar mantenimiento y comprobar la página pública, el acceso a `/admin` y la limitación de GitHub Pages
+- [ ] Configurar y ejecutar manualmente el workflow; verificar que el artefacto se cifra, que no aparece el volcado en texto plano y que el historial se actualiza
+- [ ] Probar la restauración del respaldo en una base de pruebas vacía antes de considerar su uso en producción; no probar con datos reales de forma destructiva
+
+## 11. Responsive y accesibilidad
 
 - [ ] Probar en móvil
 - [ ] Probar en tablet
@@ -95,7 +109,7 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Revisar contraste y legibilidad
 - [ ] Revisar que los formularios tengan etiquetas accesibles
 
-## 11. SEO básico
+## 12. SEO básico
 
 - [ ] Verificar título de la página principal
 - [ ] Revisar meta description
@@ -104,7 +118,7 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Confirmar que existe `sitemap.xml`
 - [ ] Confirmar que existe favicon
 
-## 12. Despliegue provisional
+## 13. Despliegue provisional
 
 - [ ] Comprobar que el repositorio está en GitHub
 - [ ] Vincular proyecto de Cloudflare Pages

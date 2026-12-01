@@ -1,0 +1,92 @@
+name: Encrypted Supabase backup
+
+on:
+  schedule:
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+      PGSSLMODE: require
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Validate backup configuration
+        shell: bash
+        run: |
+          if [[ -z "$SUPABASE_DB_URL" ]]; then
+            echo "::error::Configure the SUPABASE_DB_URL Actions secret."
+            exit 1
+          fi
+          if [[ -z "$AGE_RECIPIENT" ]]; then
+            echo "::error::Configure the AGE_RECIPIENT repository variable."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL and age
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends postgresql-client age
+
+      - name: Record backup start
+        run: |
+          psql "$SUPABASE_DB_URL" --set ON_ERROR_STOP=1 \
+            --command "insert into public.backup_runs (workflow_run_id, estado) values ('$GITHUB_RUN_ID', 'running') on conflict (workflow_run_id) do update set estado = 'running', started_at = now(), completed_at = null, artifact_name = null, error_summary = null;"
+
+      - name: Dump and encrypt public database
+        id: encrypted-backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          backup_name="amvs-public-db-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}"
+          plaintext_file="$RUNNER_TEMP/${backup_name}.dump"
+          encrypted_file="${backup_name}.dump.age"
+          trap 'rm -f "$plaintext_file"' EXIT
+          pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-acl --format=custom --file="$plaintext_file"
+          age --encrypt --recipient "$AGE_RECIPIENT" --output "$encrypted_file" "$plaintext_file"
+          echo "artifact_name=$encrypted_file" >> "$GITHUB_OUTPUT"
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: amvs-public-db-${{ github.run_id }}
+          path: ${{ steps.encrypted-backup.outputs.artifact_name }}
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Record successful backup
+        run: |
+          artifact_name="${{ steps.encrypted-backup.outputs.artifact_name }}"
+          psql "$SUPABASE_DB_URL" --set ON_ERROR_STOP=1 \
+            --command "update public.backup_runs set estado = 'succeeded', completed_at = now(), artifact_name = '$artifact_name', error_summary = null where workflow_run_id = '$GITHUB_RUN_ID';"
+
+      - name: Retain only the three newest encrypted artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --paginate \
+            --jq '.artifacts[] | select(.name | startswith("amvs-public-db-")) | [.created_at, (.id | tostring)] | @tsv' \
+            | sort -r \
+            | tail -n +4 \
+            | cut -f2 \
+            | while read -r artifact_id; do
+                [[ -z "$artifact_id" ]] && continue
+                gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id"
+              done
+
+      - name: Record failed backup
+        if: failure()
+        shell: bash
+        run: |
+          if [[ -n "$SUPABASE_DB_URL" ]]; then
+            psql "$SUPABASE_DB_URL" --set ON_ERROR_STOP=1 \
+              --command "update public.backup_runs set estado = 'failed', completed_at = now(), error_summary = 'Consulta el registro de esta ejecución de GitHub Actions' where workflow_run_id = '$GITHUB_RUN_ID';" \
+              || echo "::warning::Could not write the failure status to Supabase; inspect this workflow run."
+          fi
