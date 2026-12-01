@@ -42,7 +42,8 @@ alter table public.profiles
   add column if not exists apellidos text not null default '',
   add column if not exists telefono text not null default '',
   add column if not exists apodo text not null default '',
-  add column if not exists rol_banda text not null default '';
+  add column if not exists rol_banda text not null default '',
+  add column if not exists es_componente boolean not null default false;
 
 alter table public.profiles
   alter column rol set default 'Visitante',
@@ -232,6 +233,7 @@ begin
         apodo = excluded.apodo,
         rol_banda = excluded.rol_banda,
         rol = 'Visitante',
+        es_componente = false,
         activo = true;
   return new;
 end;

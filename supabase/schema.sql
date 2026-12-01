@@ -5,6 +5,7 @@ create table if not exists profiles (
   nombre text not null,
   correo text unique not null,
   rol text not null default 'Visitante' check (rol in ('Visitante', 'Componente', 'Administrador', 'Superadministrador')),
+  es_componente boolean not null default false,
   activo boolean not null default true,
   created_at timestamptz not null default now()
 );

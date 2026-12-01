@@ -15,6 +15,7 @@ type ProfileRow = {
   apellidos: string;
   correo: string;
   rol: string;
+  es_componente: boolean;
   activo: boolean;
 };
 
@@ -37,7 +38,7 @@ export default function AdminUserRequests({ role }: { role: string }) {
         .order('created_at', { ascending: false }),
       supabase
         .from('profiles')
-        .select('id, nombre, apellidos, correo, rol, activo')
+        .select('id, nombre, apellidos, correo, rol, es_componente, activo')
         .order('nombre', { ascending: true }),
     ]);
 
@@ -73,11 +74,13 @@ export default function AdminUserRequests({ role }: { role: string }) {
     const form = new FormData(event.currentTarget);
     const nuevoRol = String(form.get('rol') ?? '');
     const activo = form.get('activo') === 'on';
+    const esComponente = form.get('es_componente') === 'on';
     setError('');
     const { error: roleError } = await supabase.rpc('set_profile_role', {
       profile_id: profileId,
       nuevo_rol: nuevoRol,
       activo_nuevo: activo,
+      es_componente_nuevo: esComponente,
     });
     if (roleError) setError(roleError.message);
     await loadData();
@@ -135,6 +138,7 @@ export default function AdminUserRequests({ role }: { role: string }) {
                   <tr>
                     <th>Usuario</th>
                     <th>Rol</th>
+                    <th>Componente</th>
                     <th>Activo</th>
                     <th>Guardar</th>
                   </tr>
@@ -152,6 +156,15 @@ export default function AdminUserRequests({ role }: { role: string }) {
                             <option>Superadministrador</option>
                           </select>
                         </form>
+                      </td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          name="es_componente"
+                          form={`role-${profile.id}`}
+                          defaultChecked={profile.es_componente || profile.rol === 'Componente'}
+                          aria-label={`También es Componente: ${profile.nombre}`}
+                        />
                       </td>
                       <td>
                         <input

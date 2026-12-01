@@ -1432,7 +1432,7 @@ function SignupPage() {
 function ComponentAreaPage() {
   const navigate = useNavigate();
   const [session, setSession] = useState<Awaited<ReturnType<NonNullable<typeof supabase>['auth']['getSession']>>['data']['session']>(null);
-  const [profile, setProfile] = useState<{ rol: string; activo: boolean; nombre: string; apellidos: string } | null>(null);
+  const [profile, setProfile] = useState<{ rol: string; es_componente: boolean; activo: boolean; nombre: string; apellidos: string } | null>(null);
   const [request, setRequest] = useState<{ estado: 'pendiente' | 'aprobada' | 'rechazada'; motivo: string | null } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1457,7 +1457,7 @@ function ComponentAreaPage() {
       }
 
       const [profileResponse, requestResponse] = await Promise.all([
-        authClient.from('profiles').select('rol, activo, nombre, apellidos').eq('id', nextSession.user.id).maybeSingle(),
+        authClient.from('profiles').select('rol, es_componente, activo, nombre, apellidos').eq('id', nextSession.user.id).maybeSingle(),
         authClient.from('component_requests').select('estado, motivo').eq('user_id', nextSession.user.id).maybeSingle(),
       ]);
       if (!isMounted) return;
@@ -1505,10 +1505,13 @@ function ComponentAreaPage() {
       />
       <div className="admin-summary">
         <div className="summary-card"><span>Rol actual</span><strong>{profile?.rol ?? 'Visitante'}</strong></div>
+        {profile?.es_componente || profile?.rol === 'Componente'
+          ? <div className="summary-card"><span>Acceso de componente</span><strong>Activo</strong></div>
+          : null}
         {request ? <div className="summary-card"><span>Solicitud componente</span><strong>{request.estado}</strong></div> : null}
       </div>
       {error ? <p className="error-text" role="alert">{error}</p> : null}
-      {profile?.rol === 'Visitante' ? (
+      {profile?.rol === 'Visitante' && !profile.es_componente ? (
         <section className="admin-section">
           <h2>Solicitar acceso como Componente</h2>
           {request?.estado === 'pendiente' ? <p>Tu solicitud está pendiente de revisión por la directiva.</p> : null}
@@ -1522,7 +1525,7 @@ function ComponentAreaPage() {
       ) : (
         <section className="admin-section">
           <h2>Información privada</h2>
-          {profile?.rol === 'Componente'
+          {profile?.rol === 'Componente' || profile?.es_componente
             ? <p>Tu cuenta tiene acceso de Componente. Las asignaciones musicales se incorporarán en la Fase 2.</p>
             : <p>Tu cuenta tiene un rol administrativo. Puedes acceder al panel desde <Link to="/admin">Administración</Link>.</p>}
         </section>

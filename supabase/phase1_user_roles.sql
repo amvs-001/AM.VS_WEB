@@ -6,6 +6,9 @@ alter table public.profiles
 alter table public.profiles
   alter column rol set default 'Visitante';
 
+alter table public.profiles
+  add column if not exists es_componente boolean not null default false;
+
 update public.profiles
   set rol = 'Visitante'
   where rol = 'Usuario';
@@ -214,7 +217,8 @@ begin
   end if;
 
   update public.profiles
-     set rol = case when nuevo_estado = 'aprobada' then 'Componente' else 'Visitante' end
+     set rol = case when nuevo_estado = 'aprobada' then 'Componente' else 'Visitante' end,
+         es_componente = (nuevo_estado = 'aprobada')
    where id = request_row.user_id;
 
   update public.component_requests
@@ -233,10 +237,13 @@ $$;
 revoke all on function public.resolve_component_request(uuid, text, text) from public, anon;
 grant execute on function public.resolve_component_request(uuid, text, text) to authenticated;
 
+drop function if exists public.set_profile_role(uuid, text, boolean);
+
 create or replace function public.set_profile_role(
   profile_id uuid,
   nuevo_rol text,
-  activo_nuevo boolean default true
+  activo_nuevo boolean,
+  es_componente_nuevo boolean
 )
 returns public.profiles
 language plpgsql
@@ -260,6 +267,7 @@ begin
 
   update public.profiles
      set rol = nuevo_rol,
+        es_componente = (nuevo_rol = 'Componente' or es_componente_nuevo),
          activo = activo_nuevo
    where id = profile_id
   returning * into result;
@@ -272,8 +280,8 @@ begin
 end;
 $$;
 
-revoke all on function public.set_profile_role(uuid, text, boolean) from public, anon;
-grant execute on function public.set_profile_role(uuid, text, boolean) to authenticated;
+revoke all on function public.set_profile_role(uuid, text, boolean, boolean) from public, anon;
+grant execute on function public.set_profile_role(uuid, text, boolean, boolean) to authenticated;
 
 create or replace function public.create_profile_for_new_auth_user()
 returns trigger
@@ -304,6 +312,7 @@ begin
         apodo = excluded.apodo,
         rol_banda = excluded.rol_banda,
         rol = 'Visitante',
+        es_componente = false,
         activo = true;
   return new;
 end;
