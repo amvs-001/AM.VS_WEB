@@ -749,7 +749,8 @@ small {
 .admin-quick-links a:focus-visible,
 #admin-requests,
 #admin-pages,
-#admin-content {
+#admin-content,
+#admin-music {
   scroll-margin-top: 1rem;
 }
 
@@ -828,6 +829,56 @@ small {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+.admin-music-section {
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.admin-music-card,
+.component-voice-card {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.admin-music-card h4,
+.component-voice-card h4 {
+  margin: 1rem 0 0.6rem;
+}
+
+.music-assignment-list,
+.music-resource-list {
+  display: grid;
+  gap: 0.65rem;
+  padding-left: 1.5rem;
+}
+
+.music-assignment-list li {
+  display: grid;
+  grid-template-columns: minmax(7rem, 0.5fr) minmax(10rem, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.component-march-list,
+.component-voice-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.component-march-list > .admin-music-card > h3 {
+  margin-top: 0;
+}
+
+.component-public-media {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
 }
 
 .editorial-panel {
@@ -1477,6 +1528,14 @@ small {
   border-color: rgba(225, 233, 243, 0.14);
 }
 
+:root[data-theme='dark'] .admin-section,
+:root[data-theme='dark'] .admin-music-card,
+:root[data-theme='dark'] .component-voice-card {
+  background: #202832;
+  border-color: rgba(225, 233, 243, 0.14);
+  color: var(--charcoal);
+}
+
 :root[data-theme='dark'] input,
 :root[data-theme='dark'] textarea,
 :root[data-theme='dark'] select {
@@ -1591,5 +1650,10 @@ small {
   .news-manager-heading {
     display: grid;
     justify-content: stretch;
+  }
+
+  .music-assignment-list li {
+    grid-template-columns: 1fr;
+    align-items: start;
   }
 }

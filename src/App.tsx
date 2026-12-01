@@ -11,6 +11,8 @@ const AdminContactRequests = lazy(() => import('./components/AdminContactRequest
 const AdminContentEditor = lazy(() => import('./components/AdminContentEditor'));
 const AdminPageManager = lazy(() => import('./components/AdminPageManager'));
 const AdminUserRequests = lazy(() => import('./components/AdminUserRequests'));
+const AdminMusicManager = lazy(() => import('./components/AdminMusicManager'));
+const ComponentMusicArea = lazy(() => import('./components/ComponentMusicArea'));
 
 const initialPublicData: PublicData = {
   source: 'local',
@@ -1282,6 +1284,7 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
           <>
             <a href="#admin-requests">Solicitudes de contratación</a>
             <a href="#admin-users">Usuarios y solicitudes de componentes</a>
+            <a href="#admin-music">Gestión musical</a>
             <a href="#admin-pages">Páginas y visibilidad</a>
           </>
         ) : null}
@@ -1292,6 +1295,11 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
       {['Administrador', 'Superadministrador'].includes(profile.rol) ? (
         <Suspense fallback={<p role="status">Cargando usuarios…</p>}>
           <AdminUserRequests role={profile.rol} />
+        </Suspense>
+      ) : null}
+      {['Administrador', 'Superadministrador'].includes(profile.rol) ? (
+        <Suspense fallback={<p role="status">Cargando gestión musical…</p>}>
+          <AdminMusicManager repertoire={publicData.repertoire} />
         </Suspense>
       ) : null}
       {['Administrador', 'Superadministrador'].includes(profile.rol) ? (
@@ -1433,6 +1441,7 @@ function SignupPage() {
 
 function ComponentAreaPage() {
   const navigate = useNavigate();
+  const { repertoire: repertoireItems } = usePublicData();
   const [session, setSession] = useState<Awaited<ReturnType<NonNullable<typeof supabase>['auth']['getSession']>>['data']['session']>(null);
   const [profile, setProfile] = useState<{ rol: string; es_componente: boolean; activo: boolean; nombre: string; apellidos: string } | null>(null);
   const [request, setRequest] = useState<{ estado: 'pendiente' | 'aprobada' | 'rechazada'; motivo: string | null } | null>(null);
@@ -1532,6 +1541,11 @@ function ComponentAreaPage() {
             : <p>Tu cuenta tiene un rol administrativo. Puedes acceder al panel desde <Link to="/admin">Administración</Link>.</p>}
         </section>
       )}
+      {profile && (profile.rol === 'Componente' || profile.es_componente) ? (
+        <Suspense fallback={<p role="status">Cargando tus marchas…</p>}>
+          <ComponentMusicArea userId={session.user.id} repertoire={repertoireItems} />
+        </Suspense>
+      ) : null}
       <button type="button" className="button secondary" onClick={async () => { await supabase?.auth.signOut(); navigate('/'); }}>Cerrar sesión</button>
     </div>
   );
