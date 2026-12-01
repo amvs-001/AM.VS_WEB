@@ -1041,8 +1041,100 @@ small {
   margin-top: 1rem;
 }
 
+.custom-page-builder {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.custom-page-builder-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.custom-page-block-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.custom-page-block {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid rgba(12, 31, 26, 0.14);
+  border-radius: 12px;
+}
+
+.custom-page-block legend {
+  padding: 0 0.35rem;
+  color: var(--forest-900);
+  font-weight: 700;
+}
+
+.custom-page-block-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.custom-page-preview {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border: 1px dashed rgba(159, 125, 45, 0.45);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.custom-page-preview h4 {
+  margin-top: 0;
+}
+
+.custom-page-preview-header {
+  margin-bottom: 1rem;
+}
+
+.custom-page-preview-header h2,
+.custom-page-preview-header p {
+  margin: 0.35rem 0;
+}
+
 .custom-page-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.custom-page-content > * {
+  margin: 0;
+}
+
+.custom-page-paragraph {
   white-space: pre-line;
+}
+
+.custom-page-content ul {
+  padding-left: 1.5rem;
+}
+
+.custom-page-image img {
+  display: block;
+  width: min(100%, 900px);
+  height: auto;
+  border-radius: 14px;
+}
+
+.custom-page-image figcaption {
+  margin-top: 0.4rem;
+  color: var(--slate);
+  font-size: 0.9rem;
+}
+
+.custom-page-link {
+  display: inline-flex;
+  text-decoration: none;
 }
 
 .visibility-option {
@@ -1528,6 +1620,12 @@ small {
   border-color: rgba(225, 233, 243, 0.14);
 }
 
+:root[data-theme='dark'] .custom-page-block,
+:root[data-theme='dark'] .custom-page-preview {
+  background: #18212b;
+  border-color: rgba(225, 233, 243, 0.14);
+}
+
 :root[data-theme='dark'] .admin-section,
 :root[data-theme='dark'] .admin-music-card,
 :root[data-theme='dark'] .component-voice-card {
@@ -1608,6 +1706,7 @@ small {
   }
 
   .field-grid,
+  .custom-page-builder-toolbar,
   .editorial-columns,
   .three-col,
   .two-col,

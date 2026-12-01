@@ -4,8 +4,10 @@ import { defaultSiteVisibility, events, galleryAlbums, historyText, members, new
 import { fetchPublicData, isSupabaseConfigured, supabase, type PublicData } from './lib/supabase';
 import { CookiePolicyPage, LegalNoticePage, PrivacyPolicyPage } from './components/LegalPages';
 import MediaEmbed from './components/MediaEmbed';
+import PageContentRenderer from './components/PageContentRenderer';
 import { useCookiePreferences } from './components/CookiePreferences';
 import type { SiteVisibility } from './types';
+import { parsePageContent } from './lib/customPageContent';
 
 const AdminContactRequests = lazy(() => import('./components/AdminContactRequests'));
 const AdminContentEditor = lazy(() => import('./components/AdminContentEditor'));
@@ -695,7 +697,7 @@ function CustomPageRoute() {
   return (
     <div className="container section-page">
       <PageHeader title={page.title} subtitle={page.subtitle || 'AM Virgen de la Soledad'} />
-      <article className="custom-page-content">{page.content}</article>
+      <PageContentRenderer blocks={parsePageContent(page.content)} />
     </div>
   );
 }
@@ -1533,12 +1535,10 @@ function ComponentAreaPage() {
             </button>
           ) : null}
         </section>
-      ) : (
+      ) : profile?.rol === 'Componente' || profile?.es_componente ? null : (
         <section className="admin-section">
           <h2>Información privada</h2>
-          {profile?.rol === 'Componente' || profile?.es_componente
-            ? <p>Tu cuenta tiene acceso de Componente. Las asignaciones musicales se incorporarán en la Fase 2.</p>
-            : <p>Tu cuenta tiene un rol administrativo. Puedes acceder al panel desde <Link to="/admin">Administración</Link>.</p>}
+          <p>Tu cuenta tiene un rol administrativo. Puedes acceder al panel desde <Link to="/admin">Administración</Link>.</p>
         </section>
       )}
       {profile && (profile.rol === 'Componente' || profile.es_componente) ? (

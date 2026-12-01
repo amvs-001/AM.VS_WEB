@@ -48,7 +48,9 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Crear proyecto Supabase
 - [ ] Ejecutar `supabase/schema.sql`
 - [ ] Ejecutar `supabase/seed.sql`
+- [ ] Después de configurar los roles, ejecutar `supabase/phase2_musical_management.sql`
 - [ ] Comprobar que las tablas existen
+- [ ] Comprobar que existen `music_voices`, `music_assignments`, `music_resources` y el bucket privado `music-library`
 - [ ] Configurar variables de entorno
 - [ ] Probar lectura de datos públicos con un proyecto real
 
@@ -59,7 +61,19 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Confirmar que la ruta se almacena en la base de datos
 - [ ] Comprobar y documentar permisos según corresponda
 
-## 8. Responsive y accesibilidad
+## 8. Fase 2: gestión musical
+
+- [ ] Como administrador, crear, editar y eliminar una voz de una marcha de prueba
+- [ ] Asignar componentes activos, cambiar el orden de titular/suplentes y quitar una asignación
+- [ ] Confirmar que no se puede asignar una cuenta sin acceso activo de Componente
+- [ ] Subir un PDF o audio permitido de menos de 25 MB y comprobar que el recurso aparece en la marcha
+- [ ] Publicar una nueva versión y comprobar que la anterior queda en el historial y deja de ser la actual
+- [ ] Comprobar que se rechazan archivos no admitidos, archivos de más de 25 MB y enlaces que no usen HTTPS
+- [ ] Como componente, comprobar que sólo aparecen sus voces y recursos actuales autorizados
+- [ ] Como visitante o componente no asignado, comprobar que no se pueden leer recursos ni descargar archivos privados
+- [ ] Comprobar que una voz con recursos asociados no se puede eliminar hasta borrar esos recursos
+
+## 9. Responsive y accesibilidad
 
 - [ ] Probar en móvil
 - [ ] Probar en tablet
@@ -68,7 +82,7 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Revisar contraste y legibilidad
 - [ ] Revisar que los formularios tengan etiquetas accesibles
 
-## 9. SEO básico
+## 10. SEO básico
 
 - [ ] Verificar título de la página principal
 - [ ] Revisar meta description
@@ -77,7 +91,7 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Confirmar que existe `sitemap.xml`
 - [ ] Confirmar que existe favicon
 
-## 10. Despliegue provisional
+## 11. Despliegue provisional
 
 - [ ] Comprobar que el repositorio está en GitHub
 - [ ] Vincular proyecto de Cloudflare Pages

@@ -229,7 +229,7 @@ export default function AdminMusicManager({ repertoire }: { repertoire: Repertoi
   };
 
   const deleteVoice = async (voice: Voice) => {
-    if (!supabase || !window.confirm(`¿Eliminar la voz «${voice.nombre}»? Se eliminarán sus asignaciones; primero elimina o reasigna sus recursos.`)) return;
+    if (!supabase || !window.confirm(`¿Eliminar la voz «${voice.nombre}»? Se eliminarán sus asignaciones. Primero elimina los recursos asociados.`)) return;
     setError('');
     const { error: deleteError } = await supabase.from('music_voices').delete().eq('id', voice.id);
     if (deleteError) setError(deleteError.message);

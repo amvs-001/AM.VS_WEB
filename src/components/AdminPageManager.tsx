@@ -1,6 +1,15 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import PageContentRenderer from './PageContentRenderer';
 import type { CustomPageItem, SiteVisibility } from '../types';
+import {
+  createPageBlock,
+  isSafePageUrl,
+  parsePageContent,
+  serializePageContent,
+  type PageBlockType,
+  type PageContentBlock,
+} from '../lib/customPageContent';
 
 const visibilityOptions: { key: keyof SiteVisibility; label: string; setting: string }[] = [
   { key: 'history', label: 'Historia', setting: 'visibility_history' },
@@ -18,12 +27,47 @@ type PageForm = {
   titulo: string;
   slug: string;
   subtitulo: string;
-  contenido: string;
+  blocks: PageContentBlock[];
   visible: boolean;
 };
 
 function emptyPageForm(): PageForm {
-  return { id: '', titulo: '', slug: '', subtitulo: '', contenido: '', visible: true };
+  return { id: '', titulo: '', slug: '', subtitulo: '', blocks: [createPageBlock('paragraph')], visible: true };
+}
+
+const pageBlockOptions: { type: PageBlockType; label: string }[] = [
+  { type: 'heading', label: 'Título de sección' },
+  { type: 'paragraph', label: 'Párrafo' },
+  { type: 'list', label: 'Lista' },
+  { type: 'image', label: 'Imagen' },
+  { type: 'link', label: 'Botón o enlace' },
+];
+
+function blockLabel(block: PageContentBlock): string {
+  return pageBlockOptions.find((option) => option.type === block.type)?.label ?? 'Bloque';
+}
+
+function validatePageBlocks(blocks: PageContentBlock[]): string | null {
+  if (!blocks.length) return 'Añade al menos un bloque de contenido.';
+
+  for (const [index, block] of blocks.entries()) {
+    const position = index + 1;
+    if ((block.type === 'heading' || block.type === 'paragraph') && !block.text.trim()) {
+      return `Completa el texto del bloque ${position}.`;
+    }
+    if (block.type === 'list' && !block.items.some((item) => item.trim())) {
+      return `Añade al menos un elemento a la lista del bloque ${position}.`;
+    }
+    if (block.type === 'image') {
+      if (!block.alt.trim()) return `Añade un texto alternativo a la imagen del bloque ${position}.`;
+      if (!isSafePageUrl(block.url)) return `Indica una URL HTTPS o una ruta local válida para la imagen del bloque ${position}.`;
+    }
+    if (block.type === 'link') {
+      if (!block.label.trim()) return `Indica el texto del enlace del bloque ${position}.`;
+      if (!isSafePageUrl(block.url, true)) return `Indica un enlace HTTPS, interno, telefónico o de correo válido en el bloque ${position}.`;
+    }
+  }
+  return null;
 }
 
 function slugify(value: string): string {
@@ -67,6 +111,7 @@ export default function AdminPageManager({
   const [isLoadingPages, setIsLoadingPages] = useState(true);
   const [isSavingPage, setIsSavingPage] = useState(false);
   const [busyVisibility, setBusyVisibility] = useState('');
+  const [newBlockType, setNewBlockType] = useState<PageBlockType>('paragraph');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
@@ -185,7 +230,7 @@ export default function AdminPageManager({
       titulo: page.title,
       slug: page.slug,
       subtitulo: page.subtitle,
-      contenido: page.content,
+      blocks: parsePageContent(page.content),
       visible: page.visible,
     });
     setIsFormOpen(true);
@@ -202,9 +247,13 @@ export default function AdminPageManager({
 
     const titulo = pageForm.titulo.trim();
     const slug = slugify(pageForm.slug || titulo);
-    const contenido = pageForm.contenido.trim();
-    if (!titulo || !slug || !contenido) {
-      setError('Indica un título, una URL válida y el contenido de la página.');
+    if (!titulo || !slug) {
+      setError('Indica un título y una URL válida para la página.');
+      return;
+    }
+    const blockError = validatePageBlocks(pageForm.blocks);
+    if (blockError) {
+      setError(blockError);
       return;
     }
 
@@ -215,7 +264,7 @@ export default function AdminPageManager({
       titulo,
       slug,
       subtitulo: pageForm.subtitulo.trim(),
-      contenido,
+      contenido: serializePageContent(pageForm.blocks),
       visible: pageForm.visible,
       updated_at: new Date().toISOString(),
     };
@@ -234,6 +283,61 @@ export default function AdminPageManager({
     await loadPages();
     onPublished();
     setIsSavingPage(false);
+  }
+
+  async function deletePage(page: CustomPageItem) {
+    if (!supabase) {
+      setError('Supabase no está configurado; no se puede eliminar la página.');
+      return;
+    }
+    if (!window.confirm(`¿Eliminar la página «${page.title}»? Esta acción no se puede deshacer.`)) return;
+
+    setBusyVisibility(page.id);
+    setError('');
+    setMessage('');
+    const { data, error: deleteError } = await supabase
+      .from('custom_pages')
+      .delete()
+      .eq('id', page.id)
+      .select('id')
+      .maybeSingle();
+    if (deleteError) {
+      setError(`No se pudo eliminar la página «${page.title}»: ${deleteError.message}`);
+      setBusyVisibility('');
+      return;
+    }
+    if (!data) {
+      setError(`No se eliminó «${page.title}»: la página no existe o no tienes permisos.`);
+      setBusyVisibility('');
+      return;
+    }
+
+    setPages((current) => current.filter((item) => item.id !== page.id));
+    if (pageForm.id === page.id) {
+      setIsFormOpen(false);
+      setPageForm(emptyPageForm());
+    }
+    setMessage(`Página «${page.title}» eliminada.`);
+    onPublished();
+    setBusyVisibility('');
+  }
+
+  function updateBlock(nextBlock: PageContentBlock) {
+    setPageForm((current) => ({
+      ...current,
+      blocks: current.blocks.map((block) => block.id === nextBlock.id ? nextBlock : block),
+    }));
+  }
+
+  function moveBlock(blockId: string, direction: -1 | 1) {
+    setPageForm((current) => {
+      const index = current.blocks.findIndex((block) => block.id === blockId);
+      const nextIndex = index + direction;
+      if (index < 0 || nextIndex < 0 || nextIndex >= current.blocks.length) return current;
+      const blocks = [...current.blocks];
+      [blocks[index], blocks[nextIndex]] = [blocks[nextIndex], blocks[index]];
+      return { ...current, blocks };
+    });
   }
 
   return (
@@ -292,7 +396,7 @@ export default function AdminPageManager({
               </span>
             </div>
             <div className="managed-page-actions">
-              <button type="button" className="button secondary" onClick={() => editPage(page)}>Editar</button>
+              <button type="button" className="button secondary" disabled={busyVisibility === page.id} onClick={() => editPage(page)}>Editar</button>
               <button
                 type="button"
                 className="button secondary"
@@ -308,6 +412,14 @@ export default function AdminPageManager({
                 onClick={() => { void setCustomPageVisibility(page, false); }}
               >
                 Ocultar
+              </button>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busyVisibility === page.id}
+                onClick={() => { void deletePage(page); }}
+              >
+                Eliminar
               </button>
             </div>
           </article>
@@ -342,15 +454,137 @@ export default function AdminPageManager({
               Subtítulo
               <input value={pageForm.subtitulo} onChange={(event) => setPageForm((current) => ({ ...current, subtitulo: event.target.value }))} />
             </label>
-            <label className="full-width">
-              Contenido
-              <textarea required rows={8} value={pageForm.contenido} onChange={(event) => setPageForm((current) => ({ ...current, contenido: event.target.value }))} />
-            </label>
+            <section className="custom-page-builder full-width" aria-label="Contenido de la página">
+              <div className="custom-page-builder-toolbar">
+                <label>
+                  Añadir contenido
+                  <select value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as PageBlockType)}>
+                    {pageBlockOptions.map((option) => <option key={option.type} value={option.type}>{option.label}</option>)}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => setPageForm((current) => ({
+                    ...current,
+                    blocks: [...current.blocks, createPageBlock(newBlockType)],
+                  }))}
+                >
+                  Añadir bloque
+                </button>
+              </div>
+              <p className="helper-text">Combina títulos, párrafos, listas, imágenes y botones. Puedes cambiar el orden de los bloques.</p>
+              <div className="custom-page-block-list">
+                {pageForm.blocks.map((block, index) => (
+                  <fieldset className="custom-page-block" key={block.id}>
+                    <legend>{blockLabel(block)} · {index + 1}</legend>
+                    <div className="custom-page-block-actions">
+                      <button
+                        type="button"
+                        className="button secondary"
+                        aria-label={`Mover bloque ${index + 1} arriba`}
+                        disabled={isSavingPage || index === 0}
+                        onClick={() => moveBlock(block.id, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="button secondary"
+                        aria-label={`Mover bloque ${index + 1} abajo`}
+                        disabled={isSavingPage || index === pageForm.blocks.length - 1}
+                        onClick={() => moveBlock(block.id, 1)}
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        className="button secondary"
+                        disabled={isSavingPage}
+                        onClick={() => setPageForm((current) => ({
+                          ...current,
+                          blocks: current.blocks.filter((item) => item.id !== block.id),
+                        }))}
+                      >
+                        Quitar bloque
+                      </button>
+                    </div>
+                    {block.type === 'heading' ? (
+                      <div className="field-grid">
+                        <label>
+                          Texto del título
+                          <input value={block.text} onChange={(event) => updateBlock({ ...block, text: event.target.value })} />
+                        </label>
+                        <label>
+                          Nivel
+                          <select value={block.level} onChange={(event) => updateBlock({ ...block, level: event.target.value === '3' ? 3 : 2 })}>
+                            <option value={2}>Sección</option>
+                            <option value={3}>Subsección</option>
+                          </select>
+                        </label>
+                      </div>
+                    ) : null}
+                    {block.type === 'paragraph' ? (
+                      <label>
+                        Texto
+                        <textarea rows={5} value={block.text} onChange={(event) => updateBlock({ ...block, text: event.target.value })} />
+                      </label>
+                    ) : null}
+                    {block.type === 'list' ? (
+                      <label>
+                        Elementos (uno por línea)
+                        <textarea
+                          rows={5}
+                          value={block.items.join('\n')}
+                          onChange={(event) => updateBlock({ ...block, items: event.target.value.split('\n') })}
+                        />
+                      </label>
+                    ) : null}
+                    {block.type === 'image' ? (
+                      <div className="field-grid">
+                        <label className="full-width">
+                          URL HTTPS o ruta local de la imagen
+                          <input value={block.url} onChange={(event) => updateBlock({ ...block, url: event.target.value })} placeholder="https://… o /assets/imagen.webp" />
+                        </label>
+                        <label>
+                          Texto alternativo
+                          <input value={block.alt} onChange={(event) => updateBlock({ ...block, alt: event.target.value })} />
+                        </label>
+                        <label>
+                          Pie de imagen (opcional)
+                          <input value={block.caption} onChange={(event) => updateBlock({ ...block, caption: event.target.value })} />
+                        </label>
+                      </div>
+                    ) : null}
+                    {block.type === 'link' ? (
+                      <div className="field-grid">
+                        <label>
+                          Texto del botón
+                          <input value={block.label} onChange={(event) => updateBlock({ ...block, label: event.target.value })} />
+                        </label>
+                        <label>
+                          URL HTTPS, interna, teléfono o correo
+                          <input value={block.url} onChange={(event) => updateBlock({ ...block, url: event.target.value })} placeholder="/contacto o https://…" />
+                        </label>
+                      </div>
+                    ) : null}
+                  </fieldset>
+                ))}
+              </div>
+            </section>
             <label className="visibility-option">
               <input type="checkbox" checked={pageForm.visible} onChange={(event) => setPageForm((current) => ({ ...current, visible: event.target.checked }))} />
               <span>Mostrar esta página en el menú al guardar</span>
             </label>
           </div>
+          <section className="custom-page-preview" aria-label="Vista previa de la página">
+            <h4>Vista previa</h4>
+            <header className="custom-page-preview-header">
+              <h2>{pageForm.titulo || 'Título de la página'}</h2>
+              {pageForm.subtitulo ? <p>{pageForm.subtitulo}</p> : null}
+            </header>
+            <PageContentRenderer blocks={pageForm.blocks} interactiveLinks={false} />
+          </section>
           <div className="managed-page-actions">
             <button type="submit" className="button primary" disabled={isSavingPage}>{isSavingPage ? 'Guardando…' : pageForm.id ? 'Guardar cambios' : 'Crear página'}</button>
             <button type="button" className="button secondary" disabled={isSavingPage} onClick={() => setIsFormOpen(false)}>Cancelar</button>

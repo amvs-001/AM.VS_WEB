@@ -155,12 +155,22 @@ No uses `Superadministrador` para el equipo editorial: ese rol permite cambiar t
 
 1. Arranca la web con `npm run dev` y entra en `/admin`.
 2. Inicia sesión con una cuenta cuyo perfil tenga uno de los roles permitidos. Una cuenta registrada sin perfil administrativo no obtiene acceso automáticamente.
-3. Con rol **Administrador**, el bloque **Gestionar páginas** permite mostrar u ocultar páginas y apartados, crear páginas personalizadas y editar su contenido y URL. Después, gestiona noticias, historia, actuaciones, repertorio, galería, componentes y patrocinadores. En cada sección elige un registro o pulsa **Nuevo**; edita, previsualiza y publica. En repertorio, los campos `video_url`, `audio_url` e `imagen_url` aceptan enlaces directos o enlaces de YouTube, TikTok, Vimeo y SoundCloud; la ficha de cada marcha se genera automáticamente y se abre desde **Ver ficha y multimedia**. Antes de borrar un registro o una noticia, el panel pide confirmación.
+3. Con rol **Administrador**, el bloque **Gestionar páginas** permite mostrar u ocultar páginas y apartados, crear páginas personalizadas y editar su contenido y URL. El editor de páginas permite combinar títulos, párrafos, listas, imágenes con texto alternativo y botones/enlaces; puedes ordenar los bloques y revisar una vista previa antes de guardar. Las páginas antiguas de texto se conservan al editarlas. Desde la lista puedes eliminar una página tras confirmar la acción. Después, gestiona noticias, historia, actuaciones, repertorio, galería, componentes y patrocinadores. En cada sección elige un registro o pulsa **Nuevo**; edita, previsualiza y publica. En repertorio, los campos `video_url`, `audio_url` e `imagen_url` aceptan enlaces directos o enlaces de YouTube, TikTok, Vimeo y SoundCloud; la ficha de cada marcha se genera automáticamente y se abre desde **Ver ficha y multimedia**. Antes de borrar un registro o una noticia, el panel pide confirmación.
 4. Con rol **Superadministrador** aparecen además **Textos y datos del sitio**, donde se editan los textos de portada, relato histórico, contacto, enlaces sociales (`site_social_links`, como un array JSON de `label` y `url`) y el logo. Para cambiar el escudo, sube una imagen, revisa la vista previa y pulsa **Publicar cambios**.
 5. En **Noticias**, crea el titular y la descripción, añade texto completo y opcionalmente una imagen o vídeo. Puedes guardar un borrador, publicar ahora o indicar fecha y hora y pulsar **Programar publicación**.
 6. El selector **Borradores guardados** permite recuperar borradores. Publicar un borrador de contenido lo elimina de la lista; la noticia se guarda en la tabla `news`.
 
 Las noticias programadas quedan guardadas con estado publicado, pero las políticas y la consulta pública no las muestran antes de su fecha. Tras llegar la hora, aparecerán al volver a cargar la web o consultar la API.
+
+### Gestión musical (Fase 2)
+
+En el proyecto Supabase que utiliza la web, ejecuta `supabase/phase2_musical_management.sql` después de configurar los roles de usuario. La migración crea las tablas de voces, asignaciones y recursos, sus políticas de acceso y el bucket privado `music-library`.
+
+En `/admin`, **Gestión musical** permite seleccionar una marcha del repertorio, crear y ordenar sus voces y asignar cuentas activas con acceso de Componente. La primera persona de cada voz es la titular; las siguientes son suplentes y se pueden reordenar. Para eliminar una voz, primero elimina sus recursos asociados.
+
+Los recursos pueden ser archivos PDF, MP3, M4A, WAV u OGG de hasta 25 MB, o enlaces HTTPS. Para sustituir un recurso usa **Sustituir**: se conserva la versión anterior como histórica y sólo la actual se muestra a los componentes autorizados. Los vídeos y otros enlaces externos se añaden mediante URL HTTPS; no se suben archivos de vídeo al bucket musical.
+
+Los componentes acceden a **Mis marchas y recursos** desde su área privada tras iniciar sesión. Sólo deben ver las voces asignadas y los recursos actuales autorizados para ellas; los archivos se entregan mediante enlaces firmados del bucket privado.
 
 ## 6. Pruebas que debes hacer
 
@@ -175,8 +185,16 @@ Las noticias programadas quedan guardadas con estado publicado, pero las políti
 9. Comprueba que la cuenta `Administrador` no puede editar `site_settings` ni publicar/cambiar el logo. Repite la prueba con `Superadministrador` y confirma que sí puede.
 10. En **Gestionar páginas**, oculta y vuelve a mostrar un apartado; confirma que desaparece del menú y que su ruta deja de estar disponible al ocultarlo.
 11. Crea una página de prueba, comprueba que aparece en el menú y en `/pagina/<url>`, edítala y ocúltala; verifica que no se muestra públicamente mientras esté oculta.
-12. Comprueba en Supabase **Storage → site-media** que el archivo subió y en el Table Editor que el registro actualizado coincide.
-13. En la consola del navegador y Network, verifica que no haya errores. Nunca captures ni compartas tokens o claves.
+12. En una página de prueba, añade un título de sección, varios párrafos, una lista, una imagen HTTPS con texto alternativo y un botón; cambia el orden de los bloques, revisa la vista previa y confirma que la página pública mantiene el formato.
+13. Elimina la página de prueba, confirma el aviso y comprueba que desaparece del menú y que su ruta deja de estar disponible.
+14. Comprueba en Supabase **Storage → site-media** que el archivo subió y en el Table Editor que el registro actualizado coincide.
+15. En la consola del navegador y Network, verifica que no haya errores. Nunca captures ni compartas tokens o claves.
+16. Ejecuta `supabase/phase2_musical_management.sql` después de la configuración de roles y confirma que existen sus tres tablas y el bucket privado `music-library`.
+17. En **Gestión musical**, crea una voz para una marcha de prueba, asígnale dos componentes activos, reordénalos y quita una asignación.
+18. Comprueba que una cuenta sin acceso activo de Componente no se puede asignar y que un componente sólo ve sus propias voces y recursos actuales.
+19. Sube un PDF o audio permitido, publícalo y crea una nueva versión; verifica que la anterior se conserva como histórica y no se muestra al componente.
+20. Prueba que se rechazan archivos no admitidos, archivos mayores de 25 MB y enlaces HTTP; comprueba que los enlaces HTTPS se abren correctamente.
+21. Comprueba que una voz con recursos asociados no se puede eliminar hasta eliminar esos recursos y que los archivos del bucket privado sólo se descargan con autorización.
 
 ## 7. Límites conocidos
 
