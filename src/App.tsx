@@ -1152,13 +1152,15 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
         setIsProfileLoading(false);
         const hasAdminRole = data?.activo === true
           && ['Superadministrador', 'Administrador'].includes(data.rol);
-        if (!hasAdminRole) {
+        if (data?.activo !== true) {
           const { error: signOutError } = await authClient.auth.signOut();
           if (signOutError && isMounted) {
             setError(`No se pudo cerrar la sesión sin permisos: ${signOutError.message}`);
             return;
           }
           if (isMounted) navigate('/', { replace: true });
+        } else if (!hasAdminRole && isMounted) {
+          navigate('/zona-componente', { replace: true });
         }
       });
 
@@ -1213,7 +1215,7 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
       <div className="container section-page admin-login">
         <div className="login-card">
           <h2>Acceso privado</h2>
-          <p>Inicia sesión con una cuenta autorizada para acceder al panel.</p>
+          <p>Inicia sesión con tu cuenta. Según tu rol, accederás al panel o a tu zona privada.</p>
           <form onSubmit={handleLogin}>
             <label>
               Correo electrónico
@@ -1224,7 +1226,7 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
               <input type="password" autoComplete="current-password" required value={credentials.password} onChange={(event) => setCredentials((current) => ({ ...current, password: event.target.value }))} />
             </label>
             {error ? <small className="error-text">{error}</small> : null}
-            <button type="submit" className="button primary" disabled={isSubmitting}>{isSubmitting ? 'Entrando…' : 'Entrar al panel'}</button>
+            <button type="submit" className="button primary" disabled={isSubmitting}>{isSubmitting ? 'Entrando…' : 'Iniciar sesión'}</button>
           </form>
           <button type="button" className="button secondary auth-provider-button" onClick={handleGoogleLogin} disabled={isSubmitting}>Continuar con Google</button>
           <p className="helper-text">¿Aún no tienes cuenta? <Link to="/registro">Crear cuenta</Link></p>
@@ -1250,7 +1252,7 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
     );
   }
 
-  if (!hasAdminAccess) return <div className="container section-page"><p role="status">Volviendo al inicio…</p></div>;
+  if (!hasAdminAccess) return <div className="container section-page"><p role="status">Abriendo tu zona privada…</p></div>;
 
   return (
     <div className="container section-page admin-panel">
