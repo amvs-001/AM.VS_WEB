@@ -45,12 +45,12 @@ alter table public.profiles
   add column if not exists rol_banda text not null default '';
 
 alter table public.profiles
-  alter column rol set default 'Usuario',
+  alter column rol set default 'Visitante',
   drop constraint if exists profiles_rol_check;
 
 alter table public.profiles
   add constraint profiles_rol_check
-  check (rol in ('Usuario', 'Superadministrador', 'Administrador', 'Editor'));
+  check (rol in ('Visitante', 'Componente', 'Administrador', 'Superadministrador'));
 
 create table if not exists public.content_drafts (
   id uuid primary key default gen_random_uuid(),
@@ -112,7 +112,7 @@ as $$
       from public.profiles p
      where p.id = (select auth.uid())
        and p.activo = true
-       and p.rol in ('Superadministrador', 'Administrador', 'Editor')
+       and p.rol in ('Superadministrador', 'Administrador')
   );
 $$;
 
@@ -214,14 +214,14 @@ begin
       nullif(new.raw_user_meta_data ->> 'first_name', ''),
       nullif(new.raw_user_meta_data ->> 'name', ''),
       nullif(new.raw_user_meta_data ->> 'full_name', ''),
-      'Usuario'
+      'Visitante'
     ),
     coalesce(new.raw_user_meta_data ->> 'surname', ''),
     coalesce(new.raw_user_meta_data ->> 'phone', ''),
     coalesce(new.raw_user_meta_data ->> 'nickname', ''),
     coalesce(new.raw_user_meta_data ->> 'band_role', ''),
     new.email,
-    'Usuario',
+    'Visitante',
     true
   )
   on conflict (correo) do update
@@ -231,7 +231,7 @@ begin
         telefono = excluded.telefono,
         apodo = excluded.apodo,
         rol_banda = excluded.rol_banda,
-        rol = 'Usuario',
+        rol = 'Visitante',
         activo = true;
   return new;
 end;

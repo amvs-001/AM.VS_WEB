@@ -10,6 +10,7 @@ import type { SiteVisibility } from './types';
 const AdminContactRequests = lazy(() => import('./components/AdminContactRequests'));
 const AdminContentEditor = lazy(() => import('./components/AdminContentEditor'));
 const AdminPageManager = lazy(() => import('./components/AdminPageManager'));
+const AdminUserRequests = lazy(() => import('./components/AdminUserRequests'));
 
 const initialPublicData: PublicData = {
   source: 'local',
@@ -341,6 +342,7 @@ const navItems = [
   { to: '/componentes', label: 'Componentes', visibilityKey: 'members' as const },
   { to: '/patrocinadores', label: 'Patrocinadores', visibilityKey: 'sponsors' as const },
   { to: '/contacto', label: 'Contacto', visibilityKey: 'contact' as const },
+  { to: '/zona-componente', label: 'Mi zona' },
   { to: '/admin', label: 'Acceso' },
 ];
 
@@ -481,6 +483,7 @@ function App() {
             )}
           />
           <Route path="/registro" element={<SignupPage />} />
+          <Route path="/zona-componente" element={<ComponentAreaPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
@@ -1148,7 +1151,7 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
         }
         setIsProfileLoading(false);
         const hasAdminRole = data?.activo === true
-          && ['Superadministrador', 'Administrador', 'Editor'].includes(data.rol);
+          && ['Superadministrador', 'Administrador'].includes(data.rol);
         if (!hasAdminRole) {
           const { error: signOutError } = await authClient.auth.signOut();
           if (signOutError && isMounted) {
@@ -1231,7 +1234,7 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
   }
 
   const hasAdminAccess = profile?.activo === true
-    && ['Superadministrador', 'Administrador', 'Editor'].includes(profile.rol);
+    && ['Superadministrador', 'Administrador'].includes(profile.rol);
 
   if (!hasAdminAccess && error) {
     return (
@@ -1276,6 +1279,7 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
         {['Administrador', 'Superadministrador'].includes(profile.rol) ? (
           <>
             <a href="#admin-requests">Solicitudes de contratación</a>
+            <a href="#admin-users">Usuarios y solicitudes de componentes</a>
             <a href="#admin-pages">Páginas y visibilidad</a>
           </>
         ) : null}
@@ -1283,6 +1287,11 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
       </nav>
 
       {['Administrador', 'Superadministrador'].includes(profile.rol) ? <AdminContactRequests /> : null}
+      {['Administrador', 'Superadministrador'].includes(profile.rol) ? (
+        <Suspense fallback={<p role="status">Cargando usuarios…</p>}>
+          <AdminUserRequests role={profile.rol} />
+        </Suspense>
+      ) : null}
       {['Administrador', 'Superadministrador'].includes(profile.rol) ? (
         <AdminPageManager visibility={publicData.visibility} onPublished={onPublished} />
       ) : (
@@ -1358,9 +1367,9 @@ function SignupPage() {
     if (signupError) {
       setError(signupError.message);
     } else if (data.session) {
-      setMessage('Cuenta creada. Tu acceso al panel requiere que un administrador asigne un rol interno.');
+      setMessage('Cuenta creada como Visitante. Puedes solicitar acceso como Componente desde tu zona privada.');
     } else {
-      setMessage('Cuenta creada. Revisa tu correo y confirma la dirección para completar el registro.');
+      setMessage('Cuenta creada como Visitante. Revisa tu correo y confirma la dirección para completar el registro.');
     }
     setIsSubmitting(false);
   };
@@ -1369,7 +1378,7 @@ function SignupPage() {
     <div className="container section-page admin-login signup-page">
       <div className="login-card">
         <h2>Crear cuenta</h2>
-        <p>El registro crea una cuenta estándar. Los permisos de administración se asignan por separado.</p>
+        <p>El registro crea una cuenta Visitante. Podrás solicitar acceso como Componente y no obtendrás permisos administrativos.</p>
         {!isSupabaseConfigured ? <p className="error-text">Supabase no está configurado. No se puede crear la cuenta.</p> : null}
         <form onSubmit={handleSignup}>
           <div className="field-grid">
@@ -1416,6 +1425,109 @@ function SignupPage() {
         </form>
         <p className="helper-text">¿Ya tienes cuenta? <Link to="/admin">Inicia sesión</Link></p>
       </div>
+    </div>
+  );
+}
+
+function ComponentAreaPage() {
+  const navigate = useNavigate();
+  const [session, setSession] = useState<Awaited<ReturnType<NonNullable<typeof supabase>['auth']['getSession']>>['data']['session']>(null);
+  const [profile, setProfile] = useState<{ rol: string; activo: boolean; nombre: string; apellidos: string } | null>(null);
+  const [request, setRequest] = useState<{ estado: 'pendiente' | 'aprobada' | 'rechazada'; motivo: string | null } | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!supabase) {
+      setIsLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    const authClient = supabase;
+    const load = async () => {
+      const { data: sessionData } = await authClient.auth.getSession();
+      if (!isMounted) return;
+      const nextSession = sessionData.session;
+      setSession(nextSession);
+      if (!nextSession) {
+        setIsLoading(false);
+        return;
+      }
+
+      const [profileResponse, requestResponse] = await Promise.all([
+        authClient.from('profiles').select('rol, activo, nombre, apellidos').eq('id', nextSession.user.id).maybeSingle(),
+        authClient.from('component_requests').select('estado, motivo').eq('user_id', nextSession.user.id).maybeSingle(),
+      ]);
+      if (!isMounted) return;
+      if (profileResponse.error) setError(profileResponse.error.message);
+      else setProfile(profileResponse.data);
+      if (requestResponse.error) setError(requestResponse.error.message);
+      else setRequest(requestResponse.data);
+      setIsLoading(false);
+    };
+    void load();
+    return () => { isMounted = false; };
+  }, []);
+
+  const requestComponentAccess = async () => {
+    if (!supabase) return;
+    setIsSubmitting(true);
+    setError('');
+    const { data, error: requestError } = await supabase.rpc('create_component_request', {
+      motivo: null,
+    });
+    if (requestError) setError(requestError.message);
+    else if (data) setRequest({ estado: data.estado, motivo: data.motivo });
+    setIsSubmitting(false);
+  };
+
+  if (!isSupabaseConfigured) {
+    return <div className="container section-page"><h1>Zona privada</h1><p>Configura Supabase para acceder.</p></div>;
+  }
+  if (isLoading) return <div className="container section-page"><p role="status">Cargando tu zona privada…</p></div>;
+  if (!session) {
+    return (
+      <div className="container section-page">
+        <h1>Zona privada</h1>
+        <p>Inicia sesión para consultar tu perfil y solicitar acceso como Componente.</p>
+        <Link className="button primary" to="/admin">Iniciar sesión</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container section-page">
+      <PageHeader
+        title="Mi zona"
+        subtitle={`${profile?.nombre ?? ''} ${profile?.apellidos ?? ''}`.trim() || session.user.email || 'Cuenta AM VS'}
+      />
+      <div className="admin-summary">
+        <div className="summary-card"><span>Rol actual</span><strong>{profile?.rol ?? 'Visitante'}</strong></div>
+        {request ? <div className="summary-card"><span>Solicitud componente</span><strong>{request.estado}</strong></div> : null}
+      </div>
+      {error ? <p className="error-text" role="alert">{error}</p> : null}
+      {profile?.rol === 'Visitante' ? (
+        <section className="admin-section">
+          <h2>Solicitar acceso como Componente</h2>
+          {request?.estado === 'pendiente' ? <p>Tu solicitud está pendiente de revisión por la directiva.</p> : null}
+          {request?.estado === 'rechazada' ? <p>Tu solicitud fue rechazada. Puedes crear una nueva solicitud.</p> : null}
+          {request?.estado !== 'pendiente' ? (
+            <button type="button" className="button primary" disabled={isSubmitting} onClick={() => void requestComponentAccess()}>
+              {isSubmitting ? 'Enviando…' : 'Solicitar acceso como Componente'}
+            </button>
+          ) : null}
+        </section>
+      ) : (
+        <section className="admin-section">
+          <h2>Información privada</h2>
+          {profile?.rol === 'Componente'
+            ? <p>Tu cuenta tiene acceso de Componente. Las asignaciones musicales se incorporarán en la Fase 2.</p>
+            : <p>Tu cuenta tiene un rol administrativo. Puedes acceder al panel desde <Link to="/admin">Administración</Link>.</p>}
+        </section>
+      )}
+      <button type="button" className="button secondary" onClick={async () => { await supabase?.auth.signOut(); navigate('/'); }}>Cerrar sesión</button>
     </div>
   );
 }

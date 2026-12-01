@@ -1,3 +1,5 @@
+export type UserRole = 'Visitante' | 'Componente' | 'Administrador' | 'Superadministrador';
+
 export type SocialLink = {
   label: string;
   url: string;

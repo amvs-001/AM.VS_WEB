@@ -67,11 +67,11 @@ for all using (
 create policy "Editors manage allowed content" on repertoire
 for all using (
   auth.uid() is not null and exists (
-    select 1 from profiles p where p.id = auth.uid() and p.activo = true and p.rol in ('Superadministrador', 'Administrador', 'Editor')
+    select 1 from profiles p where p.id = auth.uid() and p.activo = true and p.rol in ('Superadministrador', 'Administrador')
   )
 ) with check (
   auth.uid() is not null and exists (
-    select 1 from profiles p where p.id = auth.uid() and p.activo = true and p.rol in ('Superadministrador', 'Administrador', 'Editor')
+    select 1 from profiles p where p.id = auth.uid() and p.activo = true and p.rol in ('Superadministrador', 'Administrador')
   )
 );
 
