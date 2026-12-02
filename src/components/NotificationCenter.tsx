@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import {
+  disablePushNotifications,
+  enablePushNotifications,
+  hasPushSubscription,
+  isPushSupported,
+} from '../lib/pushNotifications';
 
 type NotificationType =
   | 'news'
@@ -49,6 +55,9 @@ export default function NotificationCenter({ userId }: { userId: string }) {
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [pushSupported] = useState(isPushSupported());
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [isUpdatingPush, setIsUpdatingPush] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
@@ -109,6 +118,56 @@ export default function NotificationCenter({ userId }: { userId: string }) {
     void loadNotifications();
   }, [loadNotifications]);
 
+  useEffect(() => {
+    if (!pushSupported) return;
+
+    let active = true;
+    void hasPushSubscription()
+      .then((enabled) => {
+        if (active) setPushEnabled(enabled);
+      })
+      .catch((subscriptionError: unknown) => {
+        if (active) {
+          setError(`No se pudo consultar la suscripción de este dispositivo: ${
+            subscriptionError instanceof Error ? subscriptionError.message : 'error desconocido'
+          }`);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [pushSupported]);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+
+    const channel = client
+      .channel(`notifications-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notifications',
+          filter: `recipient_id=eq.${userId}`,
+        },
+        () => {
+          void loadNotifications();
+        },
+      )
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setError('No se pudo mantener el centro de notificaciones actualizado en tiempo real.');
+        }
+      });
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [loadNotifications, userId]);
+
   const visibleNotifications = useMemo(
     () => filter === 'unread' ? notifications.filter((notification) => !notification.leida_at) : notifications,
     [filter, notifications],
@@ -168,6 +227,29 @@ export default function NotificationCenter({ userId }: { userId: string }) {
     setMessage('Preferencia guardada.');
   };
 
+  const updatePushSubscription = async (enabled: boolean) => {
+    setIsUpdatingPush(true);
+    setError('');
+    setMessage('');
+    try {
+      if (enabled) {
+        await enablePushNotifications(userId);
+      } else {
+        await disablePushNotifications();
+      }
+      setPushEnabled(enabled);
+      setMessage(enabled
+        ? 'Este dispositivo recibirá notificaciones en segundo plano.'
+        : 'Se han desactivado las notificaciones en este dispositivo.');
+    } catch (pushError) {
+      setError(pushError instanceof Error
+        ? pushError.message
+        : 'No se pudo actualizar la suscripción de notificaciones.');
+    } finally {
+      setIsUpdatingPush(false);
+    }
+  };
+
   const openNotification = async (notification: NotificationRow) => {
     await markRead(notification);
     navigate(notification.path);
@@ -200,6 +282,29 @@ export default function NotificationCenter({ userId }: { userId: string }) {
           ))}
         </div>
       </details>
+
+      <div className="notification-push-settings">
+        <div>
+          <h3>Notificaciones en segundo plano</h3>
+          <p>Recibe avisos de AM VS aunque no tengas abierta la web.</p>
+        </div>
+        {pushSupported ? (
+          <button
+            type="button"
+            className={pushEnabled ? 'button danger' : 'button secondary'}
+            disabled={isUpdatingPush}
+            onClick={() => void updatePushSubscription(!pushEnabled)}
+          >
+            {isUpdatingPush
+              ? 'Guardando…'
+              : pushEnabled
+                ? 'Desactivar en este dispositivo'
+                : 'Activar en este dispositivo'}
+          </button>
+        ) : (
+          <p>Este navegador no admite notificaciones push.</p>
+        )}
+      </div>
 
       <div className="notification-toolbar">
         <label>

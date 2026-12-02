@@ -12,7 +12,7 @@ La migración requiere las columnas y funciones de permisos de las fases anterio
 ## Qué incluye
 
 - **Ensayos:** los administradores crean, editan y cancelan ensayos; los componentes activos pueden consultarlos. Las cancelaciones conservan el registro. No se toma asistencia.
-- **Notificaciones:** avisos dentro de la web sobre noticias, agenda, ensayos, asignaciones y recursos. No se envían correos ni notificaciones push. Cada usuario controla sus preferencias y solo puede consultar sus propios avisos.
+- **Notificaciones:** avisos dentro de la web sobre noticias, agenda, ensayos, asignaciones y recursos; la web se actualiza en tiempo real y permite habilitar push por dispositivo. El push requiere la configuración descrita en [GUIA-NOTIFICACIONES-PUSH.md](./GUIA-NOTIFICACIONES-PUSH.md). Cada usuario controla sus preferencias y solo puede consultar sus propios avisos.
 - **Avisos privados:** desde Administración se envía un aviso a todos los componentes activos; se respetan las preferencias de la categoría privada. Prueba esta opción en un proyecto con cuentas de prueba antes de usarla en producción.
 - **Actividad:** se registran actor, operación, tabla, identificador y hora, no los valores completos de los registros. La interfaz muestra hasta 100 cambios recientes.
 - **Estadísticas:** el panel de Superadministración muestra vistas agregadas por día, ruta pública y categoría estimada de dispositivo. No son visitantes únicos ni métricas protegidas contra abuso; interpreta los datos como orientativos. No se guardan IP, usuario, correo, identificadores ni parámetros de URL en la tabla analítica.
@@ -50,6 +50,6 @@ pg_restore --no-owner --no-acl --dbname="<URL_DE_LA_BASE_DE_PRUEBAS>" amvs-publi
 - GitHub Pages publica archivos estáticos: el modo mantenimiento solo cambia la interfaz. No bloquea la descarga de esos archivos ni reemplaza RLS y políticas de Supabase.
 - El estado de almacenamiento se consulta en el panel de Supabase; no se expone una clave `service_role` al navegador.
 - La analítica es agregada y anónima en la tabla, pero el proveedor puede procesar datos técnicos de las solicitudes según sus políticas. Los conteos públicos pueden manipularse y no deben usarse como auditoría.
-- Las notificaciones push no están implementadas. Requieren permiso del navegador, `PushManager`, eventos de service worker, claves VAPID y un backend de envío que proteja la clave privada. No confundir los avisos dentro de la web con push.
+- El código de notificaciones push está implementado, pero no se activa hasta aplicar `supabase/phase4_push_notifications.sql`, desplegar la función `push-dispatch` y configurar claves/secrets en Supabase y la clave pública de GitHub Pages. Consulta [GUIA-NOTIFICACIONES-PUSH.md](./GUIA-NOTIFICACIONES-PUSH.md); no confundas el consentimiento por dispositivo con una garantía de entrega.
 - Una noticia programada para el futuro no genera un aviso al llegar su hora: las notificaciones se crean al cambiar filas, no mediante una tarea programada.
 - Las copias contienen datos del esquema público, que pueden incluir datos personales. El cifrado y la custodia segura de la identidad privada son obligatorios; el artefacto cifrado no sustituye las políticas de retención ni una prueba de restauración.

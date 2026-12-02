@@ -2232,6 +2232,23 @@ small {
   margin-top: 1rem;
 }
 
+.notification-push-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.notification-push-settings h3,
+.notification-push-settings p {
+  margin: 0.25rem 0;
+}
+
 .notification-preference-list label,
 .maintenance-toggle {
   display: flex;
@@ -2439,6 +2456,7 @@ small {
 :root[data-theme='dark'] .rehearsal-card,
 :root[data-theme='dark'] .notification-item,
 :root[data-theme='dark'] .notification-preferences,
+:root[data-theme='dark'] .notification-push-settings,
 :root[data-theme='dark'] .backup-run-list li,
 :root[data-theme='dark'] .analytics-ranking {
   border-color: rgba(225, 233, 243, 0.14);
@@ -2469,6 +2487,7 @@ small {
   .rehearsal-toolbar,
   .notification-toolbar,
   .notification-heading,
+  .notification-push-settings,
   .admin-section-heading,
   .rehearsal-card,
   .notification-item {
