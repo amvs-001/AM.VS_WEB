@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amvs-pwa-v4';
+const CACHE_NAME = 'amvs-pwa-v5';
 const APP_SHELL = [
   new URL('./', self.registration.scope).href,
   new URL('./manifest.webmanifest', self.registration.scope).href,
@@ -10,7 +10,15 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then(async (cache) => {
+        const appShellUrl = new URL('./', self.registration.scope);
+        const appShellResponse = await fetch(new Request(appShellUrl.href, { cache: 'reload' }));
+        if (!appShellResponse.ok) {
+          throw new Error(`No se pudo actualizar el shell de la aplicación (${appShellResponse.status}).`);
+        }
+        await cache.put(appShellUrl.href, appShellResponse);
+        await cache.addAll(APP_SHELL.filter((url) => url !== appShellUrl.href));
+      })
       .then(() => self.skipWaiting()),
   );
 });
