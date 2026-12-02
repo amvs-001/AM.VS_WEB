@@ -26,6 +26,8 @@ No se marca ninguna prueba como completada sin ejecutarla realmente.
 - [ ] Comprobar `/patrocinadores`
 - [ ] Comprobar `/contacto`
 - [ ] Comprobar `/admin`
+- [ ] Iniciar sesión con roles Administrador y Superadministrador; comprobar que el menú cambia a su panel y que cada editor abre su propia página
+- [ ] Confirmar que las páginas de estado, estadísticas, mantenimiento y textos generales solo aparecen para Superadministrador
 - [ ] Comprobar una ruta 404
 
 ## 4. Validación de formularios

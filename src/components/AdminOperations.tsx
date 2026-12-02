@@ -337,15 +337,7 @@ function AnalyticsPanel() {
   );
 }
 
-function SuperadminStatus({
-  enabled,
-  message,
-  onSettingsUpdated,
-}: {
-  enabled: boolean;
-  message: string;
-  onSettingsUpdated: () => void;
-}) {
+function SuperadminStatus({ enabled }: { enabled: boolean }) {
   const [connection, setConnection] = useState<'checking' | 'online' | 'offline'>('checking');
   const [connectionError, setConnectionError] = useState('');
   const [serviceWorker, setServiceWorker] = useState('Comprobando…');
@@ -407,7 +399,6 @@ function SuperadminStatus({
   }, [checkStatus, loadBackups]);
 
   return (
-    <>
       <section className="admin-section" id="admin-system-status">
         <div className="admin-section-heading">
           <div>
@@ -449,18 +440,17 @@ function SuperadminStatus({
           </ul>
         ) : null}
       </section>
-      <AnalyticsPanel />
-      <MaintenancePanel enabled={enabled} initialMessage={message} onSaved={onSettingsUpdated} />
-    </>
   );
 }
 
 export default function AdminOperations({
+  section,
   role,
   maintenanceMode,
   maintenanceMessage,
   onSettingsUpdated,
 }: {
+  section: 'notice' | 'activity' | 'status' | 'analytics' | 'maintenance';
   role: string;
   maintenanceMode: boolean;
   maintenanceMessage: string;
@@ -468,17 +458,24 @@ export default function AdminOperations({
 }) {
   if (!isSupabaseConfigured) return null;
 
+  const isAdmin = role === 'Administrador' || role === 'Superadministrador';
+  const isSuperadmin = role === 'Superadministrador';
+  if ((section === 'notice' || section === 'activity') && !isAdmin) {
+    return <p className="admin-permission-notice">Esta herramienta requiere rol de Administración.</p>;
+  }
+  if ((section === 'status' || section === 'analytics' || section === 'maintenance') && !isSuperadmin) {
+    return <p className="admin-permission-notice">Esta herramienta requiere rol de Superadministración.</p>;
+  }
+
+  if (section === 'notice') return <AdminNoticeForm />;
+  if (section === 'activity') return <ActivityPanel />;
+  if (section === 'status') return <SuperadminStatus enabled={maintenanceMode} />;
+  if (section === 'analytics') return <AnalyticsPanel />;
   return (
-    <>
-      <AdminNoticeForm />
-      <ActivityPanel />
-      {role === 'Superadministrador' ? (
-        <SuperadminStatus
-          enabled={maintenanceMode}
-          message={maintenanceMessage}
-          onSettingsUpdated={onSettingsUpdated}
-        />
-      ) : null}
-    </>
+    <MaintenancePanel
+      enabled={maintenanceMode}
+      initialMessage={maintenanceMessage}
+      onSaved={onSettingsUpdated}
+    />
   );
 }

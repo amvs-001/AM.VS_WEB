@@ -15,6 +15,7 @@ const editableSections = [
 ] as const;
 
 type EditableSection = (typeof editableSections)[number]['table'];
+export type AdminContentSection = EditableSection | 'news';
 type JsonRecord = Record<string, unknown>;
 
 const siteSettingOptions = [
@@ -173,13 +174,19 @@ export default function AdminContentEditor({
   userId,
   role,
   onPublished,
+  sectionFilter,
 }: {
   userId: string;
   role: string;
   onPublished: () => void;
+  sectionFilter?: AdminContentSection;
 }) {
-  const [section, setSection] = useState<EditableSection>(() => canManageSiteSettings(role) ? 'site_settings' : 'repertoire');
-  const [activePanel, setActivePanel] = useState<ActivePanel>('content');
+  const [section, setSection] = useState<EditableSection>(() =>
+    sectionFilter && sectionFilter !== 'news'
+      ? sectionFilter
+      : canManageSiteSettings(role) ? 'site_settings' : 'repertoire',
+  );
+  const [activePanel, setActivePanel] = useState<ActivePanel>(() => sectionFilter === 'news' ? 'news' : 'content');
   const [rows, setRows] = useState<JsonRecord[]>([]);
   const [galleryAlbums, setGalleryAlbums] = useState<JsonRecord[]>([]);
   const [drafts, setDrafts] = useState<DraftRecord[]>([]);
@@ -204,9 +211,18 @@ export default function AdminContentEditor({
     : canManageAllContent(role)
       ? editableSections.filter((item) => item.table !== 'site_settings')
       : editableSections.filter((item) => item.table === 'repertoire');
+  const visibleSections = sectionFilter
+    ? sectionFilter === 'news'
+      ? []
+      : availableSections.filter((item) => item.table === sectionFilter)
+    : availableSections;
   const availableDrafts = drafts.filter((draft) =>
-    availableSections.some((item) => item.table === draft.seccion)
-      || (canManageAllContent(role) && draft.seccion === 'news'),
+    sectionFilter === 'news'
+      ? draft.seccion === 'news'
+      : sectionFilter
+        ? draft.seccion === sectionFilter
+        : availableSections.some((item) => item.table === draft.seccion)
+          || (canManageAllContent(role) && draft.seccion === 'news'),
   );
   const recordValue = useMemo(() => {
     try {
@@ -222,8 +238,12 @@ export default function AdminContentEditor({
   }, [userId]);
 
   useEffect(() => {
-    void loadSection(section);
-  }, [section]);
+    if (activePanel === 'content') void loadSection(section);
+  }, [activePanel, section]);
+
+  useEffect(() => {
+    if (activePanel === 'news') void loadNews();
+  }, [activePanel]);
 
   async function loadDrafts() {
     if (!supabase) return;
@@ -636,26 +656,27 @@ export default function AdminContentEditor({
         </label>
       </div>
 
-      <div className="editorial-tabs" role="tablist" aria-label="Secciones públicas">
-        {availableSections.map((item) => (
-          <button
-            type="button"
-            key={item.table}
-            className={activePanel === 'content' && section === item.table ? 'is-active' : ''}
-            onClick={() => openSection(item.table)}
-          >
-            {item.label}
-          </button>
-        ))}
-        {canManageAllContent(role) ? (
-          <button type="button" className={activePanel === 'news' ? 'is-active' : ''} onClick={() => {
-            setActivePanel('news');
-            setSelectedDraftId('');
-            setPreviewOpen(false);
-            void loadNews();
-          }}>Noticias</button>
-        ) : null}
-      </div>
+      {!sectionFilter ? (
+        <div className="editorial-tabs" role="tablist" aria-label="Secciones públicas">
+          {visibleSections.map((item) => (
+            <button
+              type="button"
+              key={item.table}
+              className={activePanel === 'content' && section === item.table ? 'is-active' : ''}
+              onClick={() => openSection(item.table)}
+            >
+              {item.label}
+            </button>
+          ))}
+          {canManageAllContent(role) ? (
+            <button type="button" className={activePanel === 'news' ? 'is-active' : ''} onClick={() => {
+              setActivePanel('news');
+              setSelectedDraftId('');
+              setPreviewOpen(false);
+            }}>Noticias</button>
+          ) : null}
+        </div>
+      ) : null}
 
       {message ? <p className="success-message" role="status">{message}</p> : null}
       {error ? <p className="error-text" role="alert">{error}</p> : null}

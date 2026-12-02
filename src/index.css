@@ -982,6 +982,73 @@ small {
   margin-bottom: 2rem;
 }
 
+.admin-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.admin-panel-heading .page-header {
+  margin-bottom: 0;
+}
+
+.admin-module-groups {
+  display: grid;
+  gap: 1.8rem;
+}
+
+.admin-module-group h2 {
+  margin-bottom: 0.8rem;
+}
+
+.admin-module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 1rem;
+}
+
+.admin-module-card {
+  display: flex;
+  min-height: 150px;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.76);
+  color: var(--charcoal);
+  text-decoration: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.admin-module-card:hover {
+  border-color: var(--gold-500);
+  box-shadow: var(--shadow);
+  transform: translateY(-2px);
+}
+
+.admin-module-card:focus-visible {
+  outline: 3px solid var(--gold-500);
+  outline-offset: 3px;
+}
+
+.admin-module-card > strong {
+  color: var(--forest-900);
+  font-size: 1.05rem;
+}
+
+.admin-module-card > span {
+  color: var(--slate);
+}
+
+.admin-module-card .admin-module-open {
+  margin-top: auto;
+  color: var(--forest-800);
+  font-weight: 700;
+}
+
 .admin-quick-links {
   display: flex;
   flex-wrap: wrap;
@@ -1839,6 +1906,7 @@ small {
 :root[data-theme='dark'] .editorial-panel,
 :root[data-theme='dark'] .contact-requests,
 :root[data-theme='dark'] .admin-quick-links,
+:root[data-theme='dark'] .admin-module-card,
 :root[data-theme='dark'] .visibility-settings,
 :root[data-theme='dark'] .news-preview,
 :root[data-theme='dark'] .media-preview,
@@ -1849,6 +1917,11 @@ small {
 }
 
 :root[data-theme='dark'] .admin-quick-links a {
+  color: var(--gold-500);
+}
+
+:root[data-theme='dark'] .admin-module-card > strong,
+:root[data-theme='dark'] .admin-module-card .admin-module-open {
   color: var(--gold-500);
 }
 
@@ -1963,6 +2036,11 @@ small {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .admin-panel-heading {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .field-grid,

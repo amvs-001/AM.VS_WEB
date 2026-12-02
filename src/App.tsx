@@ -1,5 +1,5 @@
 import { createContext, FormEvent, lazy, Suspense, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { defaultSiteVisibility, events, galleryAlbums, historyText, members, news, repertoire, siteSettings, socialLinks, sponsors, timeline } from './data/siteData';
 import { fetchPublicData, isSupabaseConfigured, supabase, type PublicData } from './lib/supabase';
 import { CookiePolicyPage, LegalNoticePage, PrivacyPolicyPage } from './components/LegalPages';
@@ -8,6 +8,7 @@ import PageContentRenderer from './components/PageContentRenderer';
 import { useCookiePreferences } from './components/CookiePreferences';
 import type { EventItem, NewsItem, SiteVisibility } from './types';
 import { parsePageContent } from './lib/customPageContent';
+import type { AdminContentSection } from './components/AdminContentEditor';
 
 const AdminContactRequests = lazy(() => import('./components/AdminContactRequests'));
 const AdminContentEditor = lazy(() => import('./components/AdminContentEditor'));
@@ -175,7 +176,9 @@ function RouteMetadata() {
         description: 'Información y controles de privacidad para el almacenamiento local y los reproductores externos de esta web.',
       },
     };
-    const isPrivateRoute = ['/admin', '/registro', '/zona-componente'].includes(pathname);
+    const isPrivateRoute = pathname.startsWith('/admin')
+      || pathname === '/registro'
+      || pathname === '/zona-componente';
     const isNotFound = !pages[pathname] && !repertoireItem && !eventItem && !newsItem && !customPage && !isPrivateRoute;
     const page = newsItem
       ? {
@@ -207,7 +210,8 @@ function RouteMetadata() {
             title: `${siteSettings.siglas} | ${siteSettings.name}`,
             description: `Web oficial de ${siteSettings.name}, agrupación musical de Doña Mencía.`,
           });
-    const metadata = maintenanceMode && pathname !== '/admin'
+    const isAdminRoute = pathname.startsWith('/admin');
+    const metadata = maintenanceMode && !isAdminRoute
       ? {
           title: 'Mantenimiento temporal | AM VS',
           description: 'La web de AM VS está temporalmente en mantenimiento.',
@@ -236,7 +240,7 @@ function RouteMetadata() {
     updateMeta(
       'name',
       'robots',
-      isPrivateRoute || isNotFound || (maintenanceMode && pathname !== '/admin') ? 'noindex, nofollow' : 'index, follow',
+      isPrivateRoute || isNotFound || (maintenanceMode && !isAdminRoute) ? 'noindex, nofollow' : 'index, follow',
     );
 
     let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
@@ -469,9 +473,172 @@ const navItems = [
   { to: '/componentes', label: 'Componentes', visibilityKey: 'members' as const },
   { to: '/patrocinadores', label: 'Patrocinadores', visibilityKey: 'sponsors' as const },
   { to: '/contacto', label: 'Contacto', visibilityKey: 'contact' as const },
-  { to: '/zona-componente', label: 'Mi zona' },
-  { to: '/admin', label: 'Acceso' },
 ];
+
+type AdminPageView =
+  | 'contact-requests'
+  | 'users'
+  | 'music'
+  | 'pages'
+  | 'content'
+  | 'rehearsals'
+  | 'notifications'
+  | 'notice'
+  | 'activity'
+  | 'status'
+  | 'analytics'
+  | 'maintenance';
+
+type AdminPageConfig = {
+  path: string;
+  title: string;
+  description: string;
+  group: string;
+  view: AdminPageView;
+  sectionFilter?: AdminContentSection;
+  superadminOnly?: boolean;
+};
+
+const adminPageConfigs: AdminPageConfig[] = [
+  { path: 'noticias', title: 'Noticias', description: 'Crea, programa y publica noticias.', group: 'Contenido del sitio', view: 'content', sectionFilter: 'news' },
+  { path: 'textos', title: 'Textos y datos del sitio', description: 'Edita la información general, portada, contacto y redes.', group: 'Contenido del sitio', view: 'content', sectionFilter: 'site_settings', superadminOnly: true },
+  { path: 'historia', title: 'Historia', description: 'Actualiza los hitos y textos de la historia.', group: 'Contenido del sitio', view: 'content', sectionFilter: 'timeline' },
+  { path: 'actuaciones', title: 'Actuaciones', description: 'Gestiona la agenda y el repertorio de cada actuación.', group: 'Contenido del sitio', view: 'content', sectionFilter: 'events' },
+  { path: 'repertorio', title: 'Repertorio', description: 'Edita las fichas y los recursos públicos de las marchas.', group: 'Contenido del sitio', view: 'content', sectionFilter: 'repertoire' },
+  { path: 'galeria', title: 'Álbumes de galería', description: 'Crea y actualiza álbumes y sus portadas.', group: 'Contenido del sitio', view: 'content', sectionFilter: 'gallery_albums' },
+  { path: 'galeria-media', title: 'Fotos y vídeos', description: 'Organiza los elementos multimedia de los álbumes.', group: 'Contenido del sitio', view: 'content', sectionFilter: 'gallery_items' },
+  { path: 'componentes', title: 'Directorio de componentes', description: 'Edita las fichas públicas del directorio.', group: 'Contenido del sitio', view: 'content', sectionFilter: 'members' },
+  { path: 'patrocinadores', title: 'Patrocinadores', description: 'Gestiona la información pública de patrocinadores.', group: 'Contenido del sitio', view: 'content', sectionFilter: 'sponsors' },
+  { path: 'paginas', title: 'Páginas y navegación', description: 'Crea páginas personalizadas y controla su visibilidad.', group: 'Contenido del sitio', view: 'pages' },
+  { path: 'solicitudes', title: 'Solicitudes de contratación', description: 'Revisa y gestiona las solicitudes recibidas.', group: 'Gestión de la agrupación', view: 'contact-requests' },
+  { path: 'usuarios', title: 'Usuarios y solicitudes', description: 'Revisa solicitudes de componentes y administra sus roles.', group: 'Gestión de la agrupación', view: 'users' },
+  { path: 'musica', title: 'Gestión musical', description: 'Administra voces, asignaciones y recursos privados.', group: 'Gestión de la agrupación', view: 'music' },
+  { path: 'ensayos', title: 'Ensayos', description: 'Programa ensayos y consulta el calendario interno.', group: 'Gestión de la agrupación', view: 'rehearsals' },
+  { path: 'notificaciones', title: 'Centro de notificaciones', description: 'Consulta tus avisos y configura tus preferencias.', group: 'Herramientas internas', view: 'notifications' },
+  { path: 'avisos', title: 'Avisos privados', description: 'Envía avisos dentro de la web a componentes activos.', group: 'Herramientas internas', view: 'notice' },
+  { path: 'actividad', title: 'Registro de actividad', description: 'Consulta los cambios administrativos recientes.', group: 'Herramientas internas', view: 'activity' },
+  { path: 'estado', title: 'Estado y respaldos', description: 'Consulta el estado de los servicios y el historial de copias.', group: 'Superadministración', view: 'status', superadminOnly: true },
+  { path: 'estadisticas', title: 'Estadísticas', description: 'Consulta las vistas agregadas del sitio.', group: 'Superadministración', view: 'analytics', superadminOnly: true },
+  { path: 'mantenimiento', title: 'Modo mantenimiento', description: 'Controla el aviso temporal de mantenimiento.', group: 'Superadministración', view: 'maintenance', superadminOnly: true },
+];
+
+function AccountNavigation() {
+  const [session, setSession] = useState<Awaited<ReturnType<NonNullable<typeof supabase>['auth']['getSession']>>['data']['session']>(null);
+  const [profile, setProfile] = useState<{ rol: string; es_componente: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let isMounted = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!isMounted) return;
+      if (error) {
+        console.error('No se pudo comprobar la sesión del menú:', error);
+        return;
+      }
+      setSession(data.session);
+    });
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !session) {
+      setProfile(null);
+      return;
+    }
+    let isMounted = true;
+    void supabase.from('profiles').select('rol, es_componente').eq('id', session.user.id).maybeSingle()
+      .then(({ data, error }) => {
+        if (!isMounted) return;
+        if (error) {
+          console.error('No se pudo cargar el rol para el menú:', error);
+          setProfile(null);
+          return;
+        }
+        setProfile(data);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [session]);
+
+  if (!session) {
+    return (
+      <>
+        <NavLink to="/zona-componente" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>Mi zona</NavLink>
+        <NavLink to="/admin" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>Acceso</NavLink>
+      </>
+    );
+  }
+
+  const isAdmin = profile?.rol === 'Administrador' || profile?.rol === 'Superadministrador';
+  const label = profile?.rol === 'Superadministrador'
+    ? 'Panel superadmin'
+    : profile?.rol === 'Administrador'
+      ? 'Panel admin'
+      : profile?.rol === 'Componente' || profile?.es_componente
+        ? 'Mi zona'
+        : 'Mi cuenta';
+
+  return (
+    <>
+      <NavLink
+        to={isAdmin ? '/admin' : '/zona-componente'}
+        className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+      >
+        {label}
+      </NavLink>
+      {isAdmin && profile?.es_componente ? (
+        <NavLink to="/zona-componente" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+          Mi zona
+        </NavLink>
+      ) : null}
+    </>
+  );
+}
+
+function AdminDashboard({
+  role,
+  publicData,
+}: {
+  role: string;
+  publicData: PublicData;
+}) {
+  const visiblePages = adminPageConfigs.filter((page) => !page.superadminOnly || role === 'Superadministrador');
+  const groups = [...new Set(visiblePages.map((page) => page.group))];
+
+  return (
+    <>
+      <div className="admin-summary">
+        <div className="summary-card"><span>Noticias</span><strong>{publicData.news.length}</strong></div>
+        <div className="summary-card"><span>Actuaciones</span><strong>{publicData.events.length}</strong></div>
+        <div className="summary-card"><span>Repertorio</span><strong>{publicData.repertoire.length}</strong></div>
+        <div className="summary-card"><span>Tu rol interno</span><strong>{role}</strong></div>
+      </div>
+      <div className="admin-module-groups">
+        {groups.map((group) => (
+          <section className="admin-module-group" key={group}>
+            <h2>{group}</h2>
+            <div className="admin-module-grid">
+              {visiblePages.filter((page) => page.group === group).map((page) => (
+                <Link className="admin-module-card" to={`/admin/${page.path}`} key={page.path}>
+                  <strong>{page.title}</strong>
+                  <span>{page.description}</span>
+                  <span className="admin-module-open">Abrir sección <span aria-hidden="true">→</span></span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
 
 function App() {
   const location = useLocation();
@@ -483,7 +650,7 @@ function App() {
   const { openCookieSettings } = useCookiePreferences();
   const maintenanceVisible = !isLoading
     && publicData.maintenanceMode
-    && location.pathname !== '/admin';
+    && !location.pathname.startsWith('/admin');
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -570,6 +737,7 @@ function App() {
                 {item.label}
               </NavLink>
             ))}
+            <AccountNavigation />
             {publicData.customPages.map((page) => (
               <NavLink
                 key={page.id}
@@ -613,7 +781,7 @@ function App() {
           <Route path="/cookies" element={<CookiePolicyPage onOpenPreferences={openCookieSettings} />} />
           <Route path="/pagina/:slug" element={<CustomPageRoute />} />
           <Route
-            path="/admin"
+            path="/admin/*"
             element={(
               <Suspense fallback={<div className="container section-page"><p role="status">Cargando el panel de administraci?n?</p></div>}>
                 <AdminPage onPublished={refreshPublicData} />
@@ -1573,6 +1741,7 @@ function ContactPage() {
 }
 
 function AdminPage({ onPublished }: { onPublished: () => void }) {
+  const location = useLocation();
   const navigate = useNavigate();
   const publicData = usePublicData();
   const [credentials, setCredentials] = useState({ email: '', password: '' });
@@ -1734,85 +1903,108 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
 
   if (!hasAdminAccess) return <div className="container section-page"><p role="status">Abriendo tu zona privada…</p></div>;
 
+  const adminSubpath = location.pathname.replace(/\/+$/, '').replace(/^\/admin\/?/, '');
+  const currentPage = adminPageConfigs.find((page) => page.path === adminSubpath);
+  if (adminSubpath && !currentPage) return <Navigate to="/admin" replace />;
+
+  const renderAdminPage = () => {
+    if (!currentPage) return null;
+    switch (currentPage.view) {
+      case 'contact-requests':
+        return <AdminContactRequests />;
+      case 'users':
+        return <AdminUserRequests role={profile.rol} />;
+      case 'music':
+        return <AdminMusicManager repertoire={publicData.repertoire} />;
+      case 'pages':
+        return <AdminPageManager visibility={publicData.visibility} onPublished={onPublished} />;
+      case 'content':
+        return (
+          <AdminContentEditor
+            key={currentPage.sectionFilter}
+            userId={session.user.id}
+            role={profile.rol}
+            onPublished={onPublished}
+            sectionFilter={currentPage.sectionFilter}
+          />
+        );
+      case 'rehearsals':
+        return <RehearsalManager canManage />;
+      case 'notifications':
+        return <NotificationCenter userId={session.user.id} />;
+      case 'notice':
+        return (
+          <AdminOperations
+            section="notice"
+            role={profile.rol}
+            maintenanceMode={publicData.maintenanceMode}
+            maintenanceMessage={publicData.maintenanceMessage}
+            onSettingsUpdated={onPublished}
+          />
+        );
+      case 'activity':
+        return (
+          <AdminOperations
+            section="activity"
+            role={profile.rol}
+            maintenanceMode={publicData.maintenanceMode}
+            maintenanceMessage={publicData.maintenanceMessage}
+            onSettingsUpdated={onPublished}
+          />
+        );
+      case 'status':
+        return (
+          <AdminOperations
+            section="status"
+            role={profile.rol}
+            maintenanceMode={publicData.maintenanceMode}
+            maintenanceMessage={publicData.maintenanceMessage}
+            onSettingsUpdated={onPublished}
+          />
+        );
+      case 'analytics':
+        return (
+          <AdminOperations
+            section="analytics"
+            role={profile.rol}
+            maintenanceMode={publicData.maintenanceMode}
+            maintenanceMessage={publicData.maintenanceMessage}
+            onSettingsUpdated={onPublished}
+          />
+        );
+      case 'maintenance':
+        return (
+          <AdminOperations
+            section="maintenance"
+            role={profile.rol}
+            maintenanceMode={publicData.maintenanceMode}
+            maintenanceMessage={publicData.maintenanceMessage}
+            onSettingsUpdated={onPublished}
+          />
+        );
+    }
+  };
+
+  const identitySubtitle = `Sesión de ${session.user.email} · ${profile.rol}`;
+  const pageTitle = currentPage?.title
+    ?? (profile.rol === 'Superadministrador' ? 'Panel de superadministración' : 'Panel de administración');
+
   return (
     <div className="container section-page admin-panel">
-      <PageHeader title="Panel de administración" subtitle={`Sesión de ${session.user.email} · ${profile.rol}`} />
-      <div className="admin-summary">
-        <div className="summary-card">
-          <span>Noticias</span>
-          <strong>{publicData.news.length}</strong>
-        </div>
-        <div className="summary-card">
-          <span>Actuaciones</span>
-          <strong>{publicData.events.length}</strong>
-        </div>
-        <div className="summary-card">
-          <span>Repertorio</span>
-          <strong>{publicData.repertoire.length}</strong>
-        </div>
-        <div className="summary-card">
-          <span>Tu rol interno</span>
-          <strong>{profile.rol}</strong>
-        </div>
-      </div>
-
-      <nav className="admin-quick-links" aria-label="Accesos rápidos del panel">
-        <strong>Ir directamente a:</strong>
-        {['Administrador', 'Superadministrador'].includes(profile.rol) ? (
-          <>
-            <a href="#admin-requests">Solicitudes de contratación</a>
-            <a href="#admin-users">Usuarios y solicitudes de componentes</a>
-            <a href="#admin-music">Gestión musical</a>
-            <a href="#admin-pages">Páginas y visibilidad</a>
-            <a href="#admin-rehearsals">Ensayos</a>
-            <a href="#admin-notifications">Notificaciones</a>
-            <a href="#admin-private-notices">Avisos privados</a>
-            <a href="#admin-activity">Registro de actividad</a>
-            {profile.rol === 'Superadministrador' ? (
-              <>
-                <a href="#admin-system-status">Estado y copias</a>
-                <a href="#admin-analytics">Estadísticas</a>
-                <a href="#admin-maintenance">Mantenimiento</a>
-              </>
-            ) : null}
-          </>
-        ) : null}
-        <a href="#admin-content">Editar contenidos</a>
-      </nav>
-
-      {['Administrador', 'Superadministrador'].includes(profile.rol) ? <AdminContactRequests /> : null}
-      {['Administrador', 'Superadministrador'].includes(profile.rol) ? (
-        <Suspense fallback={<p role="status">Cargando usuarios…</p>}>
-          <AdminUserRequests role={profile.rol} />
-        </Suspense>
-      ) : null}
-      {['Administrador', 'Superadministrador'].includes(profile.rol) ? (
-        <Suspense fallback={<p role="status">Cargando gestión musical…</p>}>
-          <AdminMusicManager repertoire={publicData.repertoire} />
-        </Suspense>
-      ) : null}
-      {['Administrador', 'Superadministrador'].includes(profile.rol) ? (
-        <AdminPageManager visibility={publicData.visibility} onPublished={onPublished} />
-      ) : (
-        <p className="admin-permission-notice">
-          La gestión de visibilidad y páginas está disponible para Administradores y Superadministradores. Tu rol actual es «{profile.rol}».
-        </p>
-      )}
-      <AdminContentEditor
-        userId={session.user.id}
-        role={profile.rol}
-        onPublished={onPublished}
-      />
-      <Suspense fallback={<p role="status">Cargando herramientas internas…</p>}>
-        <NotificationCenter userId={session.user.id} />
-        <RehearsalManager canManage />
-        <AdminOperations
-          role={profile.rol}
-          maintenanceMode={publicData.maintenanceMode}
-          maintenanceMessage={publicData.maintenanceMessage}
-          onSettingsUpdated={onPublished}
+      <div className="admin-panel-heading">
+        <PageHeader
+          title={pageTitle}
+          subtitle={currentPage ? `${identitySubtitle} · ${currentPage.description}` : identitySubtitle}
         />
-      </Suspense>
+        {currentPage ? <Link className="button secondary" to="/admin">Volver al panel</Link> : null}
+      </div>
+      {currentPage?.superadminOnly && profile.rol !== 'Superadministrador' ? (
+        <section className="admin-permission-notice" role="alert">
+          <h2>Acceso restringido</h2>
+          <p>Esta sección solo está disponible para Superadministración.</p>
+          <Link className="button secondary" to="/admin">Volver al panel</Link>
+        </section>
+      ) : currentPage ? renderAdminPage() : <AdminDashboard role={profile.rol} publicData={publicData} />}
 
       <div className="admin-actions">
         <button type="button" className="button secondary" onClick={() => { void supabase?.auth.signOut(); }}>Cerrar sesión</button>

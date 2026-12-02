@@ -153,12 +153,14 @@ No uses `Superadministrador` para el equipo editorial: ese rol permite cambiar t
 
 ## 5. Uso del panel
 
-1. Arranca la web con `npm run dev` y entra en `/admin`.
+1. Arranca la web con `npm run dev` y entra en `/admin`. Tras iniciar sesión, el panel muestra tarjetas para abrir cada tarea en su propia ruta, en vez de cargar todos los editores en una página larga. Cada sección ofrece **Volver al panel**.
 2. Inicia sesión con una cuenta cuyo perfil tenga uno de los roles permitidos. Una cuenta registrada sin perfil administrativo no obtiene acceso automáticamente.
 3. Con rol **Administrador**, el bloque **Gestionar páginas** permite mostrar u ocultar páginas y apartados, crear páginas personalizadas y editar su contenido y URL. El editor de páginas permite combinar títulos, párrafos, listas, imágenes con texto alternativo y botones/enlaces; puedes ordenar los bloques y revisar una vista previa antes de guardar. Las páginas antiguas de texto se conservan al editarlas. Desde la lista puedes eliminar una página tras confirmar la acción. Después, gestiona noticias, historia, actuaciones, repertorio, galería, componentes y patrocinadores. En cada sección elige un registro o pulsa **Nuevo**; edita, previsualiza y publica. En repertorio, los campos `video_url`, `audio_url` e `imagen_url` aceptan enlaces directos o enlaces de YouTube, TikTok, Vimeo y SoundCloud; la ficha de cada marcha se genera automáticamente y se abre desde **Ver ficha y multimedia**. Antes de borrar un registro o una noticia, el panel pide confirmación.
 4. Con rol **Superadministrador** aparecen además **Textos y datos del sitio**, donde se editan los textos de portada, relato histórico, contacto, enlaces sociales (`site_social_links`, como un array JSON de `label` y `url`) y el logo. Para cambiar el escudo, sube una imagen, revisa la vista previa y pulsa **Publicar cambios**.
 5. En **Noticias**, crea el titular y la descripción, añade texto completo y opcionalmente una imagen o vídeo. Puedes guardar un borrador, publicar ahora o indicar fecha y hora y pulsar **Programar publicación**.
 6. El selector **Borradores guardados** permite recuperar borradores. Publicar un borrador de contenido lo elimina de la lista; la noticia se guarda en la tabla `news`.
+
+El enlace **Acceso** del menú cambia según la sesión: muestra **Panel admin** o **Panel superadmin** para cuentas administrativas, y **Mi zona** o **Mi cuenta** para el resto. Los controles de superadministración solo aparecen para ese rol.
 
 Las noticias programadas quedan guardadas con estado publicado, pero las políticas y la consulta pública no las muestran antes de su fecha. Tras llegar la hora, aparecerán al volver a cargar la web o consultar la API.
 

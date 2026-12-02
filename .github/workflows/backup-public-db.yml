@@ -33,7 +33,18 @@ jobs:
       - name: Install PostgreSQL and age
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends postgresql-client age
+          sudo apt-get install --yes --no-install-recommends postgresql-client
+          age_version='1.4.0'
+          age_sha256='63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd'
+          age_archive="$RUNNER_TEMP/age-linux-amd64.tar.gz"
+          curl --fail --silent --show-error --location \
+            "https://github.com/FiloSottile/age/releases/download/v${age_version}/age-v${age_version}-linux-amd64.tar.gz" \
+            --output "$age_archive"
+          echo "${age_sha256}  ${age_archive}" | sha256sum --check --status
+          tar --extract --gzip --file "$age_archive" --directory "$RUNNER_TEMP"
+          test -x "$RUNNER_TEMP/age/age/age"
+          echo "$RUNNER_TEMP/age/age" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/age/age/age" --version
 
       - name: Record backup start
         run: |
