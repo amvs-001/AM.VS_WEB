@@ -42,9 +42,9 @@ jobs:
             --output "$age_archive"
           echo "${age_sha256}  ${age_archive}" | sha256sum --check --status
           tar --extract --gzip --file "$age_archive" --directory "$RUNNER_TEMP"
-          test -x "$RUNNER_TEMP/age/age/age"
-          echo "$RUNNER_TEMP/age/age" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/age/age/age" --version
+          test -x "$RUNNER_TEMP/age/age"
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/age/age" --version
 
       - name: Record backup start
         run: |
