@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amvs-pwa-v3';
+const CACHE_NAME = 'amvs-pwa-v4';
 const APP_SHELL = [
   new URL('./', self.registration.scope).href,
   new URL('./manifest.webmanifest', self.registration.scope).href,
