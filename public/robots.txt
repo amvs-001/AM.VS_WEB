@@ -1,7 +1,8 @@
 User-agent: *
 Allow: /
-Disallow: /admin
-Disallow: /registro
+Disallow: /AM.VS_WEB/admin
+Disallow: /AM.VS_WEB/registro
+Disallow: /AM.VS_WEB/zona-componente
 
 Sitemap: https://amvs-001.github.io/AM.VS_WEB/sitemap.xml
 Sitemap: https://amvs-001.github.io/AM.VS_WEB/sitemap.txt

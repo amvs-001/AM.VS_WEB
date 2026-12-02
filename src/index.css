@@ -14,6 +14,8 @@
   --slate: #5d5d5d;
   --success: #1d6f4a;
   --danger: #9e2f2f;
+  --focus-ring: #0d3e33;
+  --focus-outline: #ffffff;
   --shadow: 0 18px 42px rgba(7, 39, 31, 0.14);
   --radius: 20px;
   --container: 1180px;
@@ -35,6 +37,8 @@
   --slate: #b7c1cc;
   --success: #83d6a5;
   --danger: #ff9898;
+  --focus-ring: #f0ca6f;
+  --focus-outline: #151a20;
   --shadow: 0 18px 42px rgba(0, 0, 0, 0.3);
 }
 
@@ -837,6 +841,7 @@ textarea {
   border-radius: 14px;
   background: linear-gradient(135deg, rgba(7, 39, 31, 0.16), rgba(201, 155, 61, 0.2));
   width: 100%;
+  aspect-ratio: 16 / 9;
   object-fit: cover;
 }
 
@@ -854,6 +859,7 @@ textarea {
   display: block;
   width: 100%;
   max-height: 300px;
+  aspect-ratio: 16 / 9;
   border-radius: 12px;
   object-fit: contain;
   background: rgba(11, 23, 49, 0.06);
@@ -920,11 +926,16 @@ textarea {
   resize: vertical;
 }
 
-input:focus,
-textarea:focus,
-select:focus {
-  outline: 2px solid rgba(201, 155, 61, 0.24);
-  border-color: rgba(201, 155, 61, 0.6);
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--focus-outline);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--focus-ring);
 }
 
 button:disabled {
@@ -1030,8 +1041,9 @@ small {
 }
 
 .admin-module-card:focus-visible {
-  outline: 3px solid var(--gold-500);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--focus-outline);
 }
 
 .admin-module-card > strong {
@@ -1656,6 +1668,7 @@ small {
 .news-card-image {
   width: 100%;
   max-height: 220px;
+  aspect-ratio: 16 / 9;
   margin-bottom: 1rem;
   border-radius: 14px;
   object-fit: cover;
@@ -1941,6 +1954,7 @@ small {
 :root[data-theme='dark'] .contact-form,
 :root[data-theme='dark'] .info-box,
 :root[data-theme='dark'] .story-block,
+:root[data-theme='dark'] .timeline-item,
 :root[data-theme='dark'] .summary-card,
 :root[data-theme='dark'] .custom-page-form {
   background: #202832;
@@ -2503,5 +2517,20 @@ small {
 
   .activity-table {
     min-width: 36rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

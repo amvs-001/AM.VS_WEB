@@ -12,6 +12,23 @@ const providerNames = {
   soundcloud: 'SoundCloud',
 };
 
+function isEmbeddedProvider(kind: MediaSource['kind']): kind is keyof typeof providerNames {
+  return kind === 'youtube' || kind === 'tiktok' || kind === 'vimeo' || kind === 'soundcloud';
+}
+
+function isApplicationMediaOrigin(value: string): boolean {
+  const mediaOrigin = new URL(value).origin;
+  if (mediaOrigin === window.location.origin) return true;
+
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  if (!supabaseUrl) return false;
+  try {
+    return mediaOrigin === new URL(supabaseUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
 function getMediaSource(value: string): MediaSource {
   let url: URL;
   try {
@@ -19,7 +36,10 @@ function getMediaSource(value: string): MediaSource {
   } catch {
     return { kind: 'link', src: '' };
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return { kind: 'link', src: '' };
+  if (url.username || url.password) return { kind: 'link', src: '' };
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.origin === window.location.origin)) {
+    return { kind: 'link', src: '' };
+  }
 
   const host = url.hostname.toLowerCase().replace(/^www\./, '');
   const path = url.pathname;
@@ -64,6 +84,18 @@ export default function MediaEmbed({ url, title }: { url: string; title: string 
   const { externalMediaAllowed, openCookieSettings } = useCookiePreferences();
   if (!media.src) return <p className="helper-text">La URL multimedia no es válida.</p>;
 
+  const needsExternalConsent = isEmbeddedProvider(media.kind)
+    || (media.kind !== 'link' && !isApplicationMediaOrigin(media.src));
+  if (needsExternalConsent && !externalMediaAllowed) {
+    const providerName = isEmbeddedProvider(media.kind) ? providerNames[media.kind] : new URL(media.src).hostname;
+    return (
+      <div className="external-media-notice">
+        <p>Este contenido se sirve desde {providerName}. No se cargará hasta que permitas contenido externo.</p>
+        <button type="button" className="button secondary" onClick={openCookieSettings}>Configurar privacidad</button>
+      </div>
+    );
+  }
+
   if (media.kind === 'video') {
     return <video className="repertoire-media" controls preload="metadata" src={media.src}>{title}</video>;
   }
@@ -75,15 +107,6 @@ export default function MediaEmbed({ url, title }: { url: string; title: string 
   }
   if (media.kind === 'link') {
     return <a className="button secondary" href={media.src} target="_blank" rel="noreferrer">Abrir {title}</a>;
-  }
-
-  if (!externalMediaAllowed) {
-    return (
-      <div className="external-media-notice">
-        <p>Este reproductor pertenece a {providerNames[media.kind]}. No se cargará hasta que permitas contenido externo.</p>
-        <button type="button" className="button secondary" onClick={openCookieSettings}>Configurar privacidad</button>
-      </div>
-    );
   }
 
   return (

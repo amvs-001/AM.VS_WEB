@@ -2,6 +2,16 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://amvs-001.github.io/AM.VS_WEB/</loc>
-    <lastmod>2026-11-14</lastmod>
   </url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/historia</loc></url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/repertorio</loc></url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/noticias</loc></url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/actuaciones</loc></url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/galeria</loc></url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/componentes</loc></url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/patrocinadores</loc></url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/contacto</loc></url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/aviso-legal</loc></url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/privacidad</loc></url>
+  <url><loc>https://amvs-001.github.io/AM.VS_WEB/cookies</loc></url>
 </urlset>

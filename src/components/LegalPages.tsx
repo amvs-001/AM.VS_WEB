@@ -80,8 +80,9 @@ export function PrivacyPolicyPage({ settings }: { settings: SiteSettings }) {
           </li>
           <li>
             Si envías una solicitud de contratación, se guardan nombre, entidad, correo, teléfono, localidad,
-            fecha y tipo del evento y el mensaje en Supabase para poder responderte. Solo Administración puede
-            consultar esas solicitudes desde el panel y no se envía un correo automático.
+            fecha y tipo del evento, el mensaje y la fecha de aceptación de la información de privacidad en
+            Supabase para poder responderte. Solo Administración puede consultar esas solicitudes desde el panel
+            y no se envía un correo automático.
           </li>
         </ul>
       </section>
@@ -100,9 +101,9 @@ export function PrivacyPolicyPage({ settings }: { settings: SiteSettings }) {
         <p>
           La web se publica mediante GitHub Pages y usa Supabase para autenticación, datos y conteos agregados de
           uso. Supabase puede procesar datos técnicos de las solicitudes según sus propias condiciones y políticas.
-          Cuando se permite un reproductor externo, YouTube, TikTok, Vimeo o SoundCloud pueden recibir datos
-          técnicos como la dirección IP y aplicar sus propias tecnologías. La política de cookies explica cómo
-          bloquearlos o retirar el permiso.
+          Cuando se permite un reproductor externo o se carga contenido multimedia alojado fuera de la web y
+          de Supabase, el proveedor correspondiente puede recibir datos técnicos como la dirección IP y aplicar
+          sus propias tecnologías. La política de cookies explica cómo bloquearlos o retirar el permiso.
         </p>
       </section>
       <section>
@@ -137,10 +138,10 @@ export function CookiePolicyPage({ onOpenPreferences }: { onOpenPreferences: () 
       <section>
         <h2>Contenido de terceros</h2>
         <p>
-          Los reproductores de YouTube, TikTok, Vimeo y SoundCloud están bloqueados inicialmente. Solo se cargan
-          tras permitir contenido externo; al hacerlo, esos proveedores pueden recibir datos técnicos y establecer
-          sus propias cookies. Los enlaces a redes sociales solo contactan con sus plataformas cuando decides
-          abrirlos.
+          Los reproductores externos y el contenido multimedia remoto de las fichas están bloqueados inicialmente.
+          Solo se cargan tras permitir contenido externo; al hacerlo, esos proveedores pueden recibir datos técnicos
+          y establecer sus propias cookies. Los enlaces a redes sociales solo contactan con sus plataformas cuando
+          decides abrirlos.
         </p>
       </section>
       <section>

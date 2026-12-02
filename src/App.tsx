@@ -1465,7 +1465,7 @@ function GalleryPage() {
           {albums.map((album) => (
             <article key={album.id} className="gallery-card">
               {album.coverImage
-                ? <img className="gallery-cover" src={album.coverImage} alt={`Portada de ${album.title}`} />
+                ? <img className="gallery-cover" src={album.coverImage} alt={`Portada de ${album.title}`} loading="lazy" decoding="async" />
                 : <div className="gallery-cover" aria-label={`Imagen de ${album.title}`} />}
               <div className="gallery-body">
                 <span className="card-tag">{album.category}</span>
@@ -1477,7 +1477,7 @@ function GalleryPage() {
                       <figure key={item.id}>
                         {item.type === 'video'
                           ? <video className="gallery-item-media" controls src={item.url}>Tu navegador no puede reproducir este vídeo.</video>
-                          : <img className="gallery-item-media" src={item.url} alt={item.title || album.title} />}
+                          : <img className="gallery-item-media" src={item.url} alt={item.title || album.title} loading="lazy" decoding="async" />}
                         {item.title ? <figcaption>{item.title}</figcaption> : null}
                       </figure>
                     ))}
@@ -1575,10 +1575,11 @@ function ContactPage() {
 
   const validate = () => {
     const nextErrors: Record<string, string> = {};
+    const email = formData.email.trim();
 
     if (!formData.name.trim()) nextErrors.name = 'El nombre es obligatorio.';
     if (!formData.entity.trim()) nextErrors.entity = 'La entidad o cofradía es obligatoria.';
-    if (!/^\S+@\S+\.\S+$/.test(formData.email)) nextErrors.email = 'Introduce un correo válido.';
+    if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) nextErrors.email = 'Introduce un correo válido.';
     if (!formData.phone.trim()) nextErrors.phone = 'El teléfono es obligatorio.';
     if (!formData.locality.trim()) nextErrors.locality = 'La localidad es obligatoria.';
     if (!formData.eventDate) nextErrors.eventDate = 'La fecha aproximada es obligatoria.';
@@ -1591,6 +1592,7 @@ function ContactPage() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (isSubmitting) return;
     const nextErrors = validate();
     setErrors(nextErrors);
     setSubmissionError('');
@@ -1604,18 +1606,28 @@ function ContactPage() {
 
     setIsSubmitting(true);
     try {
-      const { error: insertError } = await supabase.from('contact_requests').insert({
-        nombre: formData.name.trim(),
-        entidad: formData.entity.trim(),
-        email: formData.email.trim(),
-        telefono: formData.phone.trim(),
-        localidad: formData.locality.trim(),
-        fecha_evento: formData.eventDate,
-        tipo_evento: formData.eventType.trim(),
-        mensaje: formData.message.trim(),
+      const { data: requestId, error: submissionError } = await supabase.rpc('submit_contact_request', {
+        p_nombre: formData.name.trim(),
+        p_entidad: formData.entity.trim(),
+        p_email: formData.email.trim(),
+        p_telefono: formData.phone.trim(),
+        p_localidad: formData.locality.trim(),
+        p_fecha_evento: formData.eventDate,
+        p_tipo_evento: formData.eventType.trim(),
+        p_mensaje: formData.message.trim(),
+        p_privacy_accepted: privacyAccepted,
       });
-      if (insertError) {
-        setSubmissionError(`No se pudo enviar la solicitud: ${insertError.message}`);
+      if (submissionError) {
+        console.error('No se pudo guardar la solicitud de contratación:', submissionError.code);
+        setSubmissionError(submissionError.code === 'P0001'
+          ? 'Ya se recibió una solicitud reciente desde este correo. Inténtalo más tarde.'
+          : submissionError.code === '22023'
+            ? 'Revisa los datos obligatorios del formulario e inténtalo de nuevo.'
+            : 'No se pudo guardar la solicitud. Inténtalo de nuevo más tarde.');
+        return;
+      }
+      if (!requestId) {
+        setSubmissionError('No se confirmó el registro de la solicitud. Inténtalo de nuevo más tarde.');
         return;
       }
 
@@ -1632,7 +1644,10 @@ function ContactPage() {
       });
       setPrivacyAccepted(false);
     } catch (error) {
-      console.error('Error al enviar la solicitud de contratación:', error);
+      console.error(
+        'Error al enviar la solicitud de contratación:',
+        error instanceof Error ? error.name : 'error desconocido',
+      );
       setSubmissionError('No se pudo conectar para enviar la solicitud. Comprueba tu conexión e inténtalo de nuevo.');
     } finally {
       setIsSubmitting(false);
@@ -1667,43 +1682,43 @@ function ContactPage() {
         <div className="field-grid">
           <label>
             Nombre
-            <input required maxLength={120} value={formData.name} onChange={(event) => updateField('name', event.target.value)} />
-            {errors.name ? <small>{errors.name}</small> : null}
+            <input required maxLength={120} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'contact-name-error' : undefined} value={formData.name} onChange={(event) => updateField('name', event.target.value)} />
+            {errors.name ? <small id="contact-name-error" role="alert">{errors.name}</small> : null}
           </label>
           <label>
             Entidad o cofradía
-            <input required maxLength={160} value={formData.entity} onChange={(event) => updateField('entity', event.target.value)} />
-            {errors.entity ? <small>{errors.entity}</small> : null}
+            <input required maxLength={160} aria-invalid={Boolean(errors.entity)} aria-describedby={errors.entity ? 'contact-entity-error' : undefined} value={formData.entity} onChange={(event) => updateField('entity', event.target.value)} />
+            {errors.entity ? <small id="contact-entity-error" role="alert">{errors.entity}</small> : null}
           </label>
           <label>
             Correo electrónico
-            <input type="email" required maxLength={254} autoComplete="email" value={formData.email} onChange={(event) => updateField('email', event.target.value)} />
-            {errors.email ? <small>{errors.email}</small> : null}
+            <input type="email" required maxLength={254} autoComplete="email" autoCapitalize="none" aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'contact-email-error' : undefined} value={formData.email} onChange={(event) => updateField('email', event.target.value)} />
+            {errors.email ? <small id="contact-email-error" role="alert">{errors.email}</small> : null}
           </label>
           <label>
             Teléfono
-            <input type="tel" required maxLength={40} autoComplete="tel" value={formData.phone} onChange={(event) => updateField('phone', event.target.value)} />
-            {errors.phone ? <small>{errors.phone}</small> : null}
+            <input type="tel" required maxLength={40} autoComplete="tel" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'contact-phone-error' : undefined} value={formData.phone} onChange={(event) => updateField('phone', event.target.value)} />
+            {errors.phone ? <small id="contact-phone-error" role="alert">{errors.phone}</small> : null}
           </label>
           <label>
             Localidad
-            <input required maxLength={120} value={formData.locality} onChange={(event) => updateField('locality', event.target.value)} />
-            {errors.locality ? <small>{errors.locality}</small> : null}
+            <input required maxLength={120} aria-invalid={Boolean(errors.locality)} aria-describedby={errors.locality ? 'contact-locality-error' : undefined} value={formData.locality} onChange={(event) => updateField('locality', event.target.value)} />
+            {errors.locality ? <small id="contact-locality-error" role="alert">{errors.locality}</small> : null}
           </label>
           <label>
             Fecha aproximada
-            <input type="date" required value={formData.eventDate} onChange={(event) => updateField('eventDate', event.target.value)} />
-            {errors.eventDate ? <small>{errors.eventDate}</small> : null}
+            <input type="date" required aria-invalid={Boolean(errors.eventDate)} aria-describedby={errors.eventDate ? 'contact-event-date-error' : undefined} value={formData.eventDate} onChange={(event) => updateField('eventDate', event.target.value)} />
+            {errors.eventDate ? <small id="contact-event-date-error" role="alert">{errors.eventDate}</small> : null}
           </label>
           <label className="full-width">
             Tipo de evento
-            <input required maxLength={120} value={formData.eventType} onChange={(event) => updateField('eventType', event.target.value)} />
-            {errors.eventType ? <small>{errors.eventType}</small> : null}
+            <input required maxLength={120} aria-invalid={Boolean(errors.eventType)} aria-describedby={errors.eventType ? 'contact-event-type-error' : undefined} value={formData.eventType} onChange={(event) => updateField('eventType', event.target.value)} />
+            {errors.eventType ? <small id="contact-event-type-error" role="alert">{errors.eventType}</small> : null}
           </label>
           <label className="full-width">
             Mensaje
-            <textarea required maxLength={5000} value={formData.message} onChange={(event) => updateField('message', event.target.value)} rows={5} />
-            {errors.message ? <small>{errors.message}</small> : null}
+            <textarea required maxLength={5000} aria-invalid={Boolean(errors.message)} aria-describedby={errors.message ? 'contact-message-error' : undefined} value={formData.message} onChange={(event) => updateField('message', event.target.value)} rows={5} />
+            {errors.message ? <small id="contact-message-error" role="alert">{errors.message}</small> : null}
           </label>
           <label className="privacy-toggle full-width">
             <input
@@ -1821,25 +1836,50 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault();
     if (!supabase) return;
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setError('');
-    const { error: loginError } = await supabase.auth.signInWithPassword(credentials);
-    if (loginError) {
-      setError(loginError.message);
+    try {
+      const { error: loginError } = await supabase.auth.signInWithPassword({
+        email: credentials.email.trim(),
+        password: credentials.password,
+      });
+      if (loginError) {
+        console.error('Inicio de sesión rechazado por Supabase:', loginError.code);
+        setError('No se pudo iniciar sesión. Revisa el correo y la contraseña e inténtalo de nuevo.');
+      }
+    } catch (loginError) {
+      console.error(
+        'No se pudo completar el inicio de sesión:',
+        loginError instanceof Error ? loginError.name : 'error desconocido',
+      );
+      setError('No se pudo conectar para iniciar sesión. Comprueba tu conexión e inténtalo de nuevo.');
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
   const handleGoogleLogin = async () => {
     if (!supabase) return;
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setError('');
-    const { error: loginError } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}admin` },
-    });
-    if (loginError) {
-      setError(loginError.message);
+    try {
+      const { error: loginError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}admin` },
+      });
+      if (loginError) {
+        console.error('Inicio con Google rechazado por Supabase:', loginError.code);
+        setError('No se pudo iniciar sesión con Google. Inténtalo de nuevo más tarde.');
+        setIsSubmitting(false);
+      }
+    } catch (loginError) {
+      console.error(
+        'No se pudo completar el inicio de sesión con Google:',
+        loginError instanceof Error ? loginError.name : 'error desconocido',
+      );
+      setError('No se pudo conectar con Google. Comprueba tu conexión e inténtalo de nuevo.');
       setIsSubmitting(false);
     }
   };
@@ -1868,13 +1908,13 @@ function AdminPage({ onPublished }: { onPublished: () => void }) {
           <form onSubmit={handleLogin}>
             <label>
               Correo electrónico
-              <input type="email" autoComplete="email" required value={credentials.email} onChange={(event) => setCredentials((current) => ({ ...current, email: event.target.value }))} />
+              <input type="email" autoComplete="email" autoCapitalize="none" maxLength={254} required value={credentials.email} onChange={(event) => setCredentials((current) => ({ ...current, email: event.target.value }))} />
             </label>
             <label>
               Contraseña
-              <input type="password" autoComplete="current-password" required value={credentials.password} onChange={(event) => setCredentials((current) => ({ ...current, password: event.target.value }))} />
+              <input type="password" autoComplete="current-password" maxLength={256} required value={credentials.password} onChange={(event) => setCredentials((current) => ({ ...current, password: event.target.value }))} />
             </label>
-            {error ? <small className="error-text">{error}</small> : null}
+            {error ? <small className="error-text" role="alert">{error}</small> : null}
             <button type="submit" className="button primary" disabled={isSubmitting}>{isSubmitting ? 'Entrando…' : 'Iniciar sesión'}</button>
           </form>
           <button type="button" className="button secondary auth-provider-button" onClick={handleGoogleLogin} disabled={isSubmitting}>Continuar con Google</button>
@@ -2035,10 +2075,26 @@ function SignupPage() {
 
   const handleSignup = async (event: FormEvent) => {
     event.preventDefault();
+    if (isSubmitting) return;
     setError('');
     setMessage('');
     if (!supabase) {
       setError('Supabase no está configurado.');
+      return;
+    }
+    if (
+      !formData.firstName.trim()
+      || !formData.surname.trim()
+      || !formData.phone.trim()
+      || !formData.nickname.trim()
+      || !formData.bandRole.trim()
+    ) {
+      setError('Completa todos los campos obligatorios.');
+      return;
+    }
+    const email = formData.email.trim();
+    if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
+      setError('Introduce un correo electrónico válido.');
       return;
     }
     if (formData.password.length < 8) {
@@ -2051,28 +2107,38 @@ function SignupPage() {
     }
 
     setIsSubmitting(true);
-    const { data, error: signupError } = await supabase.auth.signUp({
-      email: formData.email,
-      password: formData.password,
-      options: {
-        emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}admin`,
-        data: {
-          first_name: formData.firstName.trim(),
-          surname: formData.surname.trim(),
-          phone: formData.phone.trim(),
-          nickname: formData.nickname.trim(),
-          band_role: formData.bandRole.trim(),
+    try {
+      const { data, error: signupError } = await supabase.auth.signUp({
+        email: email.toLowerCase(),
+        password: formData.password,
+        options: {
+          emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}admin`,
+          data: {
+            first_name: formData.firstName.trim(),
+            surname: formData.surname.trim(),
+            phone: formData.phone.trim(),
+            nickname: formData.nickname.trim(),
+            band_role: formData.bandRole.trim(),
+          },
         },
-      },
-    });
-    if (signupError) {
-      setError(signupError.message);
-    } else if (data.session) {
-      setMessage('Cuenta creada como Visitante. Puedes solicitar acceso como Componente desde tu zona privada.');
-    } else {
-      setMessage('Cuenta creada como Visitante. Revisa tu correo y confirma la dirección para completar el registro.');
+      });
+      if (signupError) {
+        console.error('No se pudo completar el registro en Supabase:', signupError.code);
+        setError('No se pudo crear la cuenta. Revisa los datos e inténtalo de nuevo más tarde.');
+      } else if (data.session) {
+        setMessage('Cuenta creada como Visitante. Puedes solicitar acceso como Componente desde tu zona privada.');
+      } else {
+        setMessage('Cuenta creada como Visitante. Revisa tu correo y confirma la dirección para completar el registro.');
+      }
+    } catch (signupError) {
+      console.error(
+        'No se pudo conectar para crear la cuenta:',
+        signupError instanceof Error ? signupError.name : 'error desconocido',
+      );
+      setError('No se pudo conectar para crear la cuenta. Comprueba tu conexión e inténtalo de nuevo.');
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
   return (
@@ -2085,35 +2151,35 @@ function SignupPage() {
           <div className="field-grid">
             <label>
               Nombre
-              <input autoComplete="given-name" required value={formData.firstName} onChange={(event) => updateField('firstName', event.target.value)} />
+              <input autoComplete="given-name" maxLength={120} required value={formData.firstName} onChange={(event) => updateField('firstName', event.target.value)} />
             </label>
             <label>
               Apellidos
-              <input autoComplete="family-name" required value={formData.surname} onChange={(event) => updateField('surname', event.target.value)} />
+              <input autoComplete="family-name" maxLength={120} required value={formData.surname} onChange={(event) => updateField('surname', event.target.value)} />
             </label>
             <label>
               Teléfono
-              <input type="tel" autoComplete="tel" required value={formData.phone} onChange={(event) => updateField('phone', event.target.value)} />
+              <input type="tel" autoComplete="tel" maxLength={40} required value={formData.phone} onChange={(event) => updateField('phone', event.target.value)} />
             </label>
             <label>
               Apodo
-              <input required value={formData.nickname} onChange={(event) => updateField('nickname', event.target.value)} />
+              <input maxLength={80} required value={formData.nickname} onChange={(event) => updateField('nickname', event.target.value)} />
             </label>
             <label className="full-width">
               Cargo o papel en la banda
-              <input required value={formData.bandRole} onChange={(event) => updateField('bandRole', event.target.value)} />
+              <input maxLength={120} required value={formData.bandRole} onChange={(event) => updateField('bandRole', event.target.value)} />
             </label>
             <label className="full-width">
               Correo electrónico
-              <input type="email" autoComplete="email" required value={formData.email} onChange={(event) => updateField('email', event.target.value)} />
+              <input type="email" autoComplete="email" autoCapitalize="none" maxLength={254} required value={formData.email} onChange={(event) => updateField('email', event.target.value)} />
             </label>
             <label>
               Contraseña
-              <input type="password" autoComplete="new-password" minLength={8} required value={formData.password} onChange={(event) => updateField('password', event.target.value)} />
+              <input type="password" autoComplete="new-password" minLength={8} maxLength={256} required value={formData.password} onChange={(event) => updateField('password', event.target.value)} />
             </label>
             <label>
               Confirmar contraseña
-              <input type="password" autoComplete="new-password" minLength={8} required value={formData.passwordConfirmation} onChange={(event) => updateField('passwordConfirmation', event.target.value)} />
+              <input type="password" autoComplete="new-password" minLength={8} maxLength={256} required value={formData.passwordConfirmation} onChange={(event) => updateField('passwordConfirmation', event.target.value)} />
             </label>
             <label className="privacy-toggle full-width">
               <input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} />
@@ -2175,14 +2241,30 @@ function ComponentAreaPage() {
 
   const requestComponentAccess = async () => {
     if (!supabase) return;
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setError('');
-    const { data, error: requestError } = await supabase.rpc('create_component_request', {
-      motivo: null,
-    });
-    if (requestError) setError(requestError.message);
-    else if (data) setRequest({ estado: data.estado, motivo: data.motivo });
-    setIsSubmitting(false);
+    try {
+      const { data, error: requestError } = await supabase.rpc('create_component_request', {
+        motivo: null,
+      });
+      if (requestError) {
+        console.error('Solicitud de acceso rechazada por Supabase:', requestError.code);
+        setError('No se pudo enviar la solicitud. Inténtalo de nuevo más tarde.');
+      } else if (data) {
+        setRequest({ estado: data.estado, motivo: data.motivo });
+      } else {
+        setError('No se confirmó el registro de la solicitud. Inténtalo de nuevo más tarde.');
+      }
+    } catch (requestError) {
+      console.error(
+        'No se pudo completar la solicitud de acceso:',
+        requestError instanceof Error ? requestError.name : 'error desconocido',
+      );
+      setError('No se pudo conectar para enviar la solicitud. Comprueba tu conexión e inténtalo de nuevo.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!isSupabaseConfigured) {

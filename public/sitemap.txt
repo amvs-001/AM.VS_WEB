@@ -1,1 +1,12 @@
 https://amvs-001.github.io/AM.VS_WEB/
+https://amvs-001.github.io/AM.VS_WEB/historia
+https://amvs-001.github.io/AM.VS_WEB/repertorio
+https://amvs-001.github.io/AM.VS_WEB/noticias
+https://amvs-001.github.io/AM.VS_WEB/actuaciones
+https://amvs-001.github.io/AM.VS_WEB/galeria
+https://amvs-001.github.io/AM.VS_WEB/componentes
+https://amvs-001.github.io/AM.VS_WEB/patrocinadores
+https://amvs-001.github.io/AM.VS_WEB/contacto
+https://amvs-001.github.io/AM.VS_WEB/aviso-legal
+https://amvs-001.github.io/AM.VS_WEB/privacidad
+https://amvs-001.github.io/AM.VS_WEB/cookies

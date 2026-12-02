@@ -62,10 +62,10 @@ export default function CookiePreferencesProvider({ children }: { children: Reac
     const preferences: StoredPreferences = { version: 1, externalMedia: allowExternalMedia };
     setExternalMediaAllowed(allowExternalMedia);
     setHasSaved(true);
-    setIsOpen(false);
     setStorageError('');
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+      setIsOpen(false);
     } catch (error) {
       console.error('No se pudieron guardar las preferencias de privacidad:', error);
       setStorageError('No se pudieron guardar las preferencias; la elección solo durará en esta visita.');
@@ -93,7 +93,7 @@ export default function CookiePreferencesProvider({ children }: { children: Reac
             <h2>{hasSaved ? 'Preferencias de privacidad' : 'Tu privacidad importa'}</h2>
             <p>
               Usamos almacenamiento necesario para recordar el tema, la posición de navegación y la sesión.
-              Los reproductores de YouTube, TikTok, Vimeo y SoundCloud permanecen bloqueados hasta que los permitas.
+              Los reproductores externos y el contenido multimedia remoto de las fichas permanecen bloqueados hasta que los permitas.
               No cargamos analítica ni publicidad.
             </p>
             <label className="privacy-toggle">
@@ -123,7 +123,7 @@ export default function CookiePreferencesProvider({ children }: { children: Reac
             </button>
             {!hasSaved ? (
               <button type="button" className="button secondary" onClick={() => savePreferences(true)}>
-                Permitir reproductores
+                Permitir contenido externo
               </button>
             ) : null}
             {hasSaved ? (
